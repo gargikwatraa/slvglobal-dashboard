@@ -679,7 +679,7 @@ function SettingsScreen({ company, setCompany, tagline, setTagline, logo, onLogo
             <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6 }}>
               <span style={{ fontSize:11,color:C.textMuted,fontWeight:600 }}>DEPLOYED</span>
               <span style={{ fontSize:11,color:C.textMuted,fontFamily:"monospace" }}>
-                {new Date(typeof __BUILD_TIME__ !== "undefined" ? __BUILD_TIME__ : 0).toLocaleString("en-IN",{ day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })}
+                {new Date(__BUILD_TIME__).toLocaleString("en-IN",{ day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })}
               </span>
             </div>
             <div style={{ fontSize:11,color:C.textMuted,marginBottom:10 }}>
@@ -699,7 +699,7 @@ function SettingsScreen({ company, setCompany, tagline, setTagline, logo, onLogo
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{ marginTop:8,fontSize:11,color:C.textMuted }}>Version 1.0.1 · © 2025 SLV Global</div>
+          <div style={{ marginTop:8,fontSize:11,color:C.textMuted }}>Version 1.0.2 · © 2025 SLV Global</div>
         </div>
       </div>
     </div>
