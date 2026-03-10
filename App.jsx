@@ -758,12 +758,23 @@ export default function App() {
   // Load data
   useEffect(()=>{
     (async()=>{
-      const [{ data:prods },{ data:settings }] = await Promise.all([
+      console.log("🔄 Loading data...");
+      console.log("🔑 Supabase URL:", import.meta.env.VITE_SUPABASE_URL || "MISSING");
+      console.log("🔑 Anon key:", import.meta.env.VITE_SUPABASE_ANON_KEY ? "SET" : "MISSING");
+
+      const [prodsRes, settingsRes] = await Promise.all([
         db.from("products").select("*").order("sort_order",{ascending:true}).order("created_at",{ascending:true}),
         db.from("settings").select("*").eq("key","brand").single()
       ]);
-      if (prods) setProducts(prods);
-      if (settings?.value) { const v=settings.value; setCompany(v.company||"SLV Global"); setTagline(v.tagline||"Premium Bathroom Mirrors"); setLogo(v.logo||null); }
+
+      if (prodsRes.error)  console.error("PRODUCTS LOAD FAILED:", prodsRes.error.message, prodsRes.error);
+      else                 console.log("PRODUCTS LOADED:", prodsRes.data?.length, "rows", prodsRes.data);
+
+      if (settingsRes.error && settingsRes.error.code !== "PGRST116") console.warn("SETTINGS LOAD FAILED:", settingsRes.error.message, settingsRes.error);
+      else console.log("SETTINGS LOADED:", settingsRes.data);
+
+      if (prodsRes.data) setProducts(prodsRes.data);
+      if (settingsRes.data?.value) { const v=settingsRes.data.value; setCompany(v.company||"SLV Global"); setTagline(v.tagline||"Premium Bathroom Mirrors"); setLogo(v.logo||null); }
       setLoading(false);
     })();
   },[]);
@@ -792,27 +803,35 @@ export default function App() {
       sku:         safeShort(form.sku||""),
       features:    safeShort(form.features||""),
     };
+    console.log("💾 Saving product:", p.name, "| edit mode:", !!editProduct);
     if (editProduct) {
-      const { data }=await db.from("products").update(p).eq("id",editProduct.id).select().single();
-      if (data) setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x));
+      const { data, error }=await db.from("products").update(p).eq("id",editProduct.id).select().single();
+      if (error) { console.error("UPDATE FAILED:", error.message, error); alert("Save failed: " + error.message); }
+      else { console.log("UPDATE OK:", data); if (data) setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x)); }
     } else {
-      const { data }=await db.from("products").insert({...p,sort_order:products.length}).select().single();
-      if (data) setProducts(ps=>[...ps,data]);
+      const { data, error }=await db.from("products").insert({...p,sort_order:products.length}).select().single();
+      if (error) { console.error("INSERT FAILED:", error.message, error); alert("Save failed: " + error.message); }
+      else { console.log("INSERT OK:", data); if (data) setProducts(ps=>[...ps,data]); }
     }
     setSaving(false); setEditProduct(null); setScreen("inventory");
   };
 
   const handleDelete = async id => {
     if (!window.confirm("Delete this mirror?")) return;
-    await db.from("products").delete().eq("id",id);
-    setProducts(ps=>ps.filter(p=>p.id!==id));
+    console.log("🗑️ Deleting product id:", id);
+    const { error } = await db.from("products").delete().eq("id",id);
+    if (error) { console.error("DELETE FAILED:", error.message, error); alert("Delete failed: " + error.message); }
+    else { console.log("DELETE OK:", id); setProducts(ps=>ps.filter(p=>p.id!==id)); }
   };
 
   const saveBrand = async () => {
     setSavingBrand(true);
-    await db.from("settings").upsert({ key:"brand",value:{ company,tagline,logo } });
+    console.log("💾 Saving brand settings...");
+    const { error } = await db.from("settings").upsert({ key:"brand",value:{ company,tagline,logo } });
+    if (error) { console.error("BRAND SAVE FAILED:", error.message, error); alert("Save failed: " + error.message); }
+    else console.log("BRAND SAVE OK");
     setSavingBrand(false);
-    alert("Brand settings saved!");
+    if (!error) alert("Brand settings saved!");
   };
 
   const openEdit = p => { setEditProduct(p); setScreen("edit-product"); };
