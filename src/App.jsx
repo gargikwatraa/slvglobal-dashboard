@@ -40,108 +40,90 @@ const compressImg = (file,maxW=900,q=0.75) => new Promise(res => {
 const hexRgb = h=>{ const c=(h||"#888").replace("#",""); return [parseInt(c.slice(0,2),16)||0,parseInt(c.slice(2,4),16)||0,parseInt(c.slice(4,6),16)||0]; };
 const loadImg = s=>new Promise(r=>{ if(!s)return r(null); const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>r(i); i.onerror=()=>r(null); i.src=s; });
 
-async function generatePDF({ products, company, tagline, pageSize, logo }) {
+async function generatePDF({ products, company, tagline, logo }) {
   const { default: jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ orientation:"portrait",unit:"mm",format:pageSize||"a4" });
-  const W=pageSize==="letter"?215.9:210, H=pageSize==="letter"?279.4:297;
+  const W=210, H=297;
+  const doc = new jsPDF({ orientation:"portrait", unit:"mm", format:"a4" });
   const [ar,ag,ab]=hexRgb("#5B52E8");
   const M=14;
-
   const drawImg=(img,x,y,bw,bh)=>{ if(!img)return; const iw=img.naturalWidth||1,ih=img.naturalHeight||1,s=Math.min(bw/iw,bh/ih),dw=iw*s,dh=ih*s; try{doc.addImage(img,"JPEG",x+(bw-dw)/2,y+(bh-dh)/2,dw,dh);}catch(e){} };
   const scRgb=s=>hexRgb(STOCK_C[s]||"#888");
-  const foot=()=>{ doc.setFillColor(ar,ag,ab); doc.rect(0,H-10,W,10,"F"); doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text(company||"SLV Global",M,H-3.5); doc.setFont("helvetica","normal"); doc.text(tagline||"Premium Bathroom Mirrors",W-M,H-3.5,{align:"right"}); };
 
-  // ── Cover page ──
-  doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,H,"F");
-  // subtle stripe pattern
+  // ── Compact header (not full page) ──
+  const HDRH=44;
+  doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,HDRH,"F");
+  // subtle stripes
   doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.04}));
-  for(let i=0;i<W+60;i+=18) doc.rect(i,0,9,H,"F");
+  for(let i=0;i<W+30;i+=12) doc.rect(i,0,6,HDRH,"F");
   doc.setGState(new doc.GState({opacity:1}));
-  // logo
-  if(logo){ const li=await loadImg(logo); if(li){ try{ doc.addImage(li,"PNG",W/2-28,65,56,28,undefined,"FAST"); }catch(e){} } }
-  // title
-  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(logo?36:44);
-  doc.text(company||"SLV Global",W/2,logo?108:115,{align:"center",maxWidth:W-30});
-  doc.setFont("helvetica","normal"); doc.setFontSize(14); doc.setGState(new doc.GState({opacity:0.75}));
-  doc.text(tagline||"Premium Bathroom Mirrors",W/2,logo?122:130,{align:"center",maxWidth:W-40});
+  // logo or title
+  if(logo){ const li=await loadImg(logo); if(li){ try{doc.addImage(li,"PNG",M,8,24,12,undefined,"FAST");}catch(e){} } }
+  const titleX=logo?M+28:M;
+  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(logo?14:16);
+  doc.text(company||"SLV Global",titleX,18,{maxWidth:W-titleX-M});
+  doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setGState(new doc.GState({opacity:0.7}));
+  doc.text(tagline||"Premium Bathroom Mirrors",titleX,26,{maxWidth:W-titleX-M});
   doc.setGState(new doc.GState({opacity:1}));
-  // pill
-  doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.12}));
-  doc.roundedRect(W/2-52,logo?140:152,104,18,9,9,"F");
-  doc.setGState(new doc.GState({opacity:1})); doc.setFontSize(10);
-  doc.text("Premium Mirror Catalogue 2025",W/2,logo?151:163,{align:"center"});
-  doc.setFontSize(9); doc.setGState(new doc.GState({opacity:0.45}));
-  doc.text(`${products.length} curated products`,W/2,196,{align:"center"});
-  doc.setGState(new doc.GState({opacity:1}));
+  // product count pill (right side)
+  doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.15}));
+  doc.roundedRect(W-M-40,14,40,12,4,4,"F");
+  doc.setGState(new doc.GState({opacity:1})); doc.setFontSize(8); doc.setFont("helvetica","bold");
+  doc.text(`${products.length} Products`,W-M-20,21.5,{align:"center"});
 
-  // ── Per-category section pages ──
-  const cats=[...new Set(products.map(p=>p.category))];
-  for(const cat of cats){
-    const cp=products.filter(p=>p.category===cat);
-    // Category divider
-    doc.addPage();
-    doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,H,"F");
-    doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.04}));
-    for(let i=0;i<W+60;i+=18) doc.rect(i,0,9,H,"F");
-    doc.setGState(new doc.GState({opacity:1}));
-    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(32);
-    doc.text(cat,W/2,H/2-8,{align:"center",maxWidth:W-30});
-    doc.setFont("helvetica","normal"); doc.setFontSize(12); doc.setGState(new doc.GState({opacity:0.6}));
-    doc.text(`${cp.length} product${cp.length!==1?"s":""}`,W/2,H/2+8,{align:"center"});
-    doc.setGState(new doc.GState({opacity:1}));
+  const foot=()=>{ doc.setFillColor(ar,ag,ab); doc.rect(0,H-8,W,8,"F"); doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.text(company||"SLV Global",M,H-2.5); doc.setFont("helvetica","normal"); doc.text(tagline||"Premium Bathroom Mirrors",W-M,H-2.5,{align:"right"}); };
 
-    // Products — 2 per page, large image left + details right
-    let pi=0;
-    while(pi<cp.length){
-      doc.addPage();
-      // light page header
-      doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,12,"F");
-      doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7);
-      doc.text(cat.toUpperCase(),M,8);
-      doc.setFont("helvetica","normal"); doc.text(`${company||"SLV Global"}`,W-M,8,{align:"right"});
+  // ── Products — 2 per page, from page 1 (right after header) ──
+  let y = HDRH+6;
+  let firstPage = true;
+  const IW=82, IH=58;
+  const PH=IH+10; // per-product height block
 
-      let y=18;
-      for(let slot=0;slot<2&&pi<cp.length;slot++,pi++){
-        const p=cp[pi];
-        const IW=88,IH=62;
-        const img=await loadImg(p.images?.[0]);
-        // image box
-        doc.setFillColor(235,235,242); doc.roundedRect(M,y,IW,IH,4,4,"F");
-        drawImg(img,M,y,IW,IH);
-        // stock badge on image
-        doc.setFillColor(...scRgb(p.stock)); doc.roundedRect(M+2,y+2,28,7,2,2,"F");
-        doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(5.5);
-        doc.text(p.stock||"In Stock",M+16,y+6.5,{align:"center"});
-        // right panel
-        const tx=M+IW+8, tw=W-tx-M;
-        doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7);
-        doc.text((p.category||"").toUpperCase(),tx,y+8,{maxWidth:tw});
-        doc.setTextColor(20,20,20); doc.setFontSize(13);
-        const nl=doc.splitTextToSize(p.name||"",tw); nl.slice(0,2).forEach((l,i)=>doc.text(l,tx,y+17+i*7));
-        const nameLines=Math.min(nl.length,2);
-        // divider
-        doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:0.15}));
-        doc.line(tx,y+17+nameLines*7+2,tx+tw,y+17+nameLines*7+2);
-        doc.setGState(new doc.GState({opacity:1}));
-        // specs grid
-        const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLOUR",v:p.colour||"—"},{l:"FRAME",v:getFinish(p)||"—"}];
-        const specY=y+17+nameLines*7+8;
-        specs.forEach((sp,idx)=>{ const sx=tx+idx*(tw/3); doc.setFont("helvetica","bold"); doc.setFontSize(5.5); doc.setTextColor(ar,ag,ab); doc.text(sp.l,sx,specY); doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(40,40,40); doc.text(sp.v,sx,specY+6,{maxWidth:tw/3-2}); });
-        // description
-        if(p.description){ const dy=specY+16; doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(90,90,90); const dl=doc.splitTextToSize(p.description,tw); dl.slice(0,3).forEach((l,i)=>doc.text(l,tx,dy+i*5)); }
-        // price
-        doc.setFont("helvetica","bold"); doc.setFontSize(16); doc.setTextColor(ar,ag,ab);
-        doc.text(fmtPrice(p.price),tx,y+IH-2);
-        // sku
-        if(p.sku){ doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(160,160,160); doc.text("SKU: "+p.sku,tx+tw,y+IH-2,{align:"right"}); }
+  for(let pi=0;pi<products.length;pi++){
+    const p=products[pi];
+    // start new page if needed (not first)
+    if(!firstPage && y + PH > H-16){ doc.addPage(); y=10; }
+    firstPage=false;
 
-        y+=IH+10;
-        // separator between two products on same page
-        if(slot===0&&pi+1<cp.length){ doc.setDrawColor(220,220,230); doc.setGState(new doc.GState({opacity:0.6})); doc.line(M,y-4,W-M,y-4); doc.setGState(new doc.GState({opacity:1})); }
-      }
-      foot();
-    }
+    const img=await loadImg(p.images?.[0]);
+    // image box
+    doc.setFillColor(235,235,242); doc.roundedRect(M,y,IW,IH,3,3,"F");
+    drawImg(img,M,y,IW,IH);
+    // stock badge
+    doc.setFillColor(...scRgb(p.stock)); doc.roundedRect(M+2,y+2,26,6,2,2,"F");
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(5);
+    doc.text(p.stock||"In Stock",M+15,y+5.8,{align:"center"});
+
+    // right panel
+    const tx=M+IW+7, tw=W-tx-M;
+    // category label
+    doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(6.5);
+    doc.text((p.category||"").toUpperCase(),tx,y+7);
+    // product name
+    doc.setTextColor(20,20,20); doc.setFontSize(12);
+    const nl=doc.splitTextToSize(p.name||"",tw);
+    nl.slice(0,2).forEach((l,i)=>doc.text(l,tx,y+15+i*6.5));
+    const nLines=Math.min(nl.length,2);
+    // divider
+    const divY=y+15+nLines*6.5+2;
+    doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:0.12}));
+    doc.line(tx,divY,tx+tw,divY); doc.setGState(new doc.GState({opacity:1}));
+    // specs
+    const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLOUR",v:p.colour||"—"},{l:"FINISH",v:getFinish(p)||"—"}];
+    const sY=divY+5;
+    specs.forEach((sp,idx)=>{ const sx=tx+idx*(tw/3); doc.setFont("helvetica","bold"); doc.setFontSize(5); doc.setTextColor(ar,ag,ab); doc.text(sp.l,sx,sY); doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(40,40,40); doc.text(sp.v,sx,sY+5,{maxWidth:tw/3-2}); });
+    // description — up to 4 lines
+    if(p.description){ const dY=sY+14; doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(80,80,80); const dl=doc.splitTextToSize(p.description,tw); dl.slice(0,4).forEach((l,i)=>doc.text(l,dY+i*4.5>y+IH-10?tx:tx,dY+i*4.5)); }
+    // price + sku row
+    doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.setTextColor(ar,ag,ab);
+    doc.text(fmtPrice(p.price),tx,y+IH-3);
+    if(p.sku){ doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(160,160,160); doc.text("SKU: "+p.sku,tx+tw,y+IH-3,{align:"right"}); }
+
+    y+=PH;
+    // separator
+    if(pi<products.length-1 && y+PH<=H-16){ doc.setDrawColor(220,220,230); doc.setGState(new doc.GState({opacity:0.5})); doc.line(M,y-2,W-M,y-2); doc.setGState(new doc.GState({opacity:1})); }
+    else if(y+PH>H-16 && pi<products.length-1){ foot(); doc.addPage(); y=10; firstPage=false; }
   }
+  foot();
   doc.save(`${(company||"SLV-Global").replace(/\s+/g,"-")}-Catalogue.pdf`);
 }
 
@@ -495,9 +477,44 @@ function InventoryScreen({products,onAdd,onEdit,onDelete,onPreview,onShare}){
   );
 }
 
+// ── Image Lightbox with swipe ─────────────────────────────────────────────────
+function Lightbox({images,startIdx,onClose}){
+  const [idx,setIdx]=useState(startIdx||0);
+  const touchStartX=useRef(null);
+  const prev=()=>setIdx(i=>Math.max(0,i-1));
+  const next=()=>setIdx(i=>Math.min(images.length-1,i+1));
+  useEffect(()=>{ const h=e=>{ if(e.key==="Escape") onClose(); if(e.key==="ArrowLeft") prev(); if(e.key==="ArrowRight") next(); }; window.addEventListener("keydown",h); return()=>window.removeEventListener("keydown",h); },[]);
+  return (
+    <div onClick={onClose} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.92)",zIndex:9999,display:"flex",alignItems:"center",justifyContent:"center",flexDirection:"column"}}
+      onTouchStart={e=>{ touchStartX.current=e.touches[0].clientX; }}
+      onTouchEnd={e=>{ const dx=e.changedTouches[0].clientX-(touchStartX.current||0); if(Math.abs(dx)>40){ dx<0?next():prev(); } touchStartX.current=null; }}>
+      {/* Close */}
+      <button onClick={onClose} style={{position:"absolute",top:16,right:16,background:"rgba(255,255,255,.15)",border:"none",borderRadius:"50%",width:40,height:40,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",zIndex:1}}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+      {/* Image */}
+      <img src={images[idx]} alt="" onClick={e=>e.stopPropagation()} style={{maxWidth:"92vw",maxHeight:"78vh",objectFit:"contain",borderRadius:12,display:"block"}}/>
+      {/* Nav arrows */}
+      {images.length>1&&<>
+        <button onClick={e=>{e.stopPropagation();prev();}} disabled={idx===0} style={{position:"absolute",left:12,top:"50%",transform:"translateY(-50%)",background:"rgba(255,255,255,.15)",border:"none",borderRadius:"50%",width:44,height:44,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",opacity:idx===0?0.3:1}}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <button onClick={e=>{e.stopPropagation();next();}} disabled={idx===images.length-1} style={{position:"absolute",right:12,top:"50%",transform:"translateY(-50%)",background:"rgba(255,255,255,.15)",border:"none",borderRadius:"50%",width:44,height:44,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",opacity:idx===images.length-1?0.3:1}}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+      </>}
+      {/* Dots */}
+      {images.length>1&&<div style={{display:"flex",gap:8,marginTop:18}}>{images.map((_,i)=><div key={i} onClick={e=>{e.stopPropagation();setIdx(i);}} style={{width:i===idx?22:8,height:8,borderRadius:4,background:i===idx?"#fff":"rgba(255,255,255,.35)",cursor:"pointer",transition:"all .2s"}}/>)}</div>}
+      {/* Counter */}
+      <div style={{marginTop:10,color:"rgba(255,255,255,.5)",fontSize:13}}>{idx+1} / {images.length}</div>
+    </div>
+  );
+}
+
 // ── Share Catalogue (public, no PIN) ──────────────────────────────────────────
 function ShareCatalogueView({products,company,tagline,logo}){
   const [selCat,setSelCat]=useState("All");
+  const [lightbox,setLightbox]=useState(null); // {images,startIdx}
   const cats=["All",...new Set(products.map(p=>p.category))];
   const shown=selCat==="All"?products:products.filter(p=>p.category===selCat);
   const accent="#5B52E8";
@@ -506,69 +523,98 @@ function ShareCatalogueView({products,company,tagline,logo}){
     <div style={{minHeight:"100vh",background:"#F5F5F7",fontFamily:"Inter,system-ui,sans-serif"}}>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}} *{box-sizing:border-box} ::-webkit-scrollbar{width:3px} ::-webkit-scrollbar-thumb{background:#ddd;border-radius:3px}`}</style>
 
-      {/* Hero header */}
-      <div style={{background:`linear-gradient(135deg, #5B52E8 0%, #8B5CF6 100%)`,padding:"48px 20px 40px",textAlign:"center",position:"relative",overflow:"hidden"}}>
-        <div style={{position:"absolute",inset:0,opacity:.05}}>
-          {[...Array(8)].map((_,i)=><div key={i} style={{position:"absolute",width:180,height:180,borderRadius:"50%",border:"1px solid #fff",left:`${i*14-10}%`,top:`${i%3*30-20}%`}}/>)}
-        </div>
-        {logo&&<img src={logo} alt="logo" style={{height:52,objectFit:"contain",marginBottom:16,borderRadius:8,position:"relative"}}/>}
-        <div style={{fontSize:"clamp(26px,6vw,44px)",fontWeight:800,color:"#fff",letterSpacing:-.5,position:"relative"}}>{company||"SLV Global"}</div>
-        <div style={{fontSize:15,color:"rgba(255,255,255,.75)",marginTop:6,position:"relative"}}>{tagline||"Premium Bathroom Mirrors"}</div>
-        <div style={{display:"inline-flex",alignItems:"center",gap:6,marginTop:16,background:"rgba(255,255,255,.15)",padding:"8px 18px",borderRadius:50,position:"relative"}}>
-          <span style={{fontSize:13,color:"#fff",fontWeight:600}}>{products.length} Premium Mirrors</span>
+      {lightbox&&<Lightbox images={lightbox.images} startIdx={lightbox.startIdx} onClose={()=>setLightbox(null)}/>}
+
+      {/* Compact header */}
+      <div style={{background:`linear-gradient(135deg,#5B52E8 0%,#7C6FF5 100%)`,padding:"20px 20px 18px",position:"relative",overflow:"hidden"}}>
+        <div style={{position:"absolute",inset:0,opacity:.04}}>{[...Array(6)].map((_,i)=><div key={i} style={{position:"absolute",width:120,height:120,borderRadius:"50%",border:"1px solid #fff",left:`${i*18-5}%`,top:`${i%2*40-20}%`}}/>)}</div>
+        <div style={{display:"flex",alignItems:"center",gap:14,position:"relative"}}>
+          {logo&&<img src={logo} alt="logo" style={{height:44,objectFit:"contain",borderRadius:8,background:"rgba(255,255,255,.95)",padding:4,flexShrink:0}}/>}
+          <div style={{flex:1,minWidth:0}}>
+            <div style={{fontSize:20,fontWeight:800,color:"#fff",letterSpacing:-.3,lineHeight:1.1}}>{company||"SLV Global"}</div>
+            <div style={{fontSize:12,color:"rgba(255,255,255,.7)",marginTop:3}}>{tagline||"Premium Bathroom Mirrors"}</div>
+          </div>
+          <div style={{background:"rgba(255,255,255,.18)",padding:"6px 12px",borderRadius:20,flexShrink:0}}>
+            <span style={{fontSize:12,color:"#fff",fontWeight:700}}>{products.length} Mirrors</span>
+          </div>
         </div>
       </div>
 
       {/* Category filter tabs */}
-      <div style={{background:"#fff",borderBottom:"1px solid #E5E5EA",padding:"0 16px",display:"flex",gap:4,overflowX:"auto",position:"sticky",top:0,zIndex:10,boxShadow:"0 2px 12px rgba(0,0,0,.06)"}}>
+      <div style={{background:"#fff",borderBottom:"1px solid #E5E5EA",padding:"0 12px",display:"flex",gap:0,overflowX:"auto",position:"sticky",top:0,zIndex:10,boxShadow:"0 2px 8px rgba(0,0,0,.05)"}}>
         {cats.map(cat=>(
-          <button key={cat} onClick={()=>setSelCat(cat)} style={{padding:"14px 16px",background:"transparent",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,color:selCat===cat?accent:"#6C6C70",borderBottom:`2px solid ${selCat===cat?accent:"transparent"}`,whiteSpace:"nowrap",transition:"all .2s",flexShrink:0}}>
-            {cat}{cat!=="All"&&<span style={{marginLeft:5,fontSize:11,color:selCat===cat?accent:"#AEAEB2"}}>({products.filter(p=>p.category===cat).length})</span>}
+          <button key={cat} onClick={()=>setSelCat(cat)} style={{padding:"12px 14px",background:"transparent",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,color:selCat===cat?accent:"#6C6C70",borderBottom:`2px solid ${selCat===cat?accent:"transparent"}`,whiteSpace:"nowrap",transition:"color .15s",flexShrink:0}}>
+            {cat}{cat!=="All"&&<span style={{marginLeft:4,fontSize:10,color:selCat===cat?accent:"#AEAEB2"}}>({products.filter(p=>p.category===cat).length})</span>}
           </button>
         ))}
       </div>
 
-      {/* Products grid */}
-      <div style={{padding:"20px 16px",maxWidth:900,margin:"0 auto"}}>
+      {/* Products — full-width cards, rich detail */}
+      <div style={{padding:"14px 14px 24px",maxWidth:680,margin:"0 auto"}}>
         {shown.length===0?(
           <div style={{textAlign:"center",padding:"60px 20px",color:"#6C6C70"}}>No products in this category</div>
         ):(
-          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:14}}>
-            {shown.map(p=>(
-              <div key={p.id} style={{background:"#fff",borderRadius:18,overflow:"hidden",boxShadow:"0 2px 12px rgba(0,0,0,.07)",border:"1px solid #E5E5EA",transition:"transform .2s,box-shadow .2s"}}
-                onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow="0 8px 28px rgba(0,0,0,.12)";}}
-                onMouseLeave={e=>{e.currentTarget.style.transform="none";e.currentTarget.style.boxShadow="0 2px 12px rgba(0,0,0,.07)";}}>
-                {/* Image */}
-                <div style={{position:"relative",aspectRatio:"1",background:"#F5F5F7",overflow:"hidden"}}>
-                  {p.images?.[0]?<img src={p.images[0]} alt={p.name} loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>:<div style={{width:"100%",height:"100%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:36,opacity:.2}}>🪞</div>}
-                  {/* Stock badge */}
-                  <div style={{position:"absolute",top:8,left:8,background:STOCK_C[p.stock]||"#888",color:"#fff",fontSize:9,fontWeight:700,padding:"3px 8px",borderRadius:20}}>
-                    {p.stock||"In Stock"}
+          <div style={{display:"flex",flexDirection:"column",gap:14}}>
+            {shown.map(p=>{
+              const imgs=(p.images||[]).filter(Boolean);
+              return (
+                <div key={p.id} style={{background:"#fff",borderRadius:18,overflow:"hidden",boxShadow:"0 2px 14px rgba(0,0,0,.07)",border:"1px solid #E5E5EA"}}>
+                  {/* Image row — tap to open lightbox, swipe through thumbnails */}
+                  <div style={{position:"relative",background:"#F0F0F5"}}>
+                    {imgs.length>0?(
+                      <>
+                        <img src={imgs[0]} alt={p.name} loading="lazy" onClick={()=>setLightbox({images:imgs,startIdx:0})} style={{width:"100%",aspectRatio:"4/3",objectFit:"cover",display:"block",cursor:"pointer"}}/>
+                        {/* Tap to view hint */}
+                        <div style={{position:"absolute",bottom:10,right:10,background:"rgba(0,0,0,.45)",color:"#fff",fontSize:10,fontWeight:600,padding:"4px 10px",borderRadius:20,display:"flex",alignItems:"center",gap:4}}>
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                          {imgs.length>1?`1/${imgs.length}`:"View"}
+                        </div>
+                        {/* Thumbnail strip if >1 image */}
+                        {imgs.length>1&&(
+                          <div style={{display:"flex",gap:6,padding:"8px 10px",background:"rgba(0,0,0,.25)",position:"absolute",bottom:0,left:0,right:0}}>
+                            {imgs.map((img,i)=>(
+                              <img key={i} src={img} alt="" onClick={e=>{e.stopPropagation();setLightbox({images:imgs,startIdx:i});}} style={{width:40,height:40,objectFit:"cover",borderRadius:6,border:i===0?"2px solid #fff":"2px solid transparent",cursor:"pointer",flexShrink:0}}/>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    ):(
+                      <div style={{aspectRatio:"4/3",display:"flex",alignItems:"center",justifyContent:"center",fontSize:48,opacity:.15}}>🪞</div>
+                    )}
+                    {/* Stock badge */}
+                    <div style={{position:"absolute",top:10,left:10,background:STOCK_C[p.stock]||"#888",color:"#fff",fontSize:10,fontWeight:700,padding:"4px 10px",borderRadius:20}}>
+                      {p.stock||"In Stock"}
+                    </div>
                   </div>
-                  {/* Multiple images indicator */}
-                  {p.images?.length>1&&<div style={{position:"absolute",bottom:8,right:8,background:"rgba(0,0,0,.5)",color:"#fff",fontSize:10,fontWeight:600,padding:"3px 7px",borderRadius:12}}>+{p.images.length-1}</div>}
-                </div>
-                {/* Info */}
-                <div style={{padding:"12px 12px 14px"}}>
-                  <div style={{fontSize:13,fontWeight:700,color:"#1C1C1E",marginBottom:3,lineHeight:1.3}}>{p.name}</div>
-                  <div style={{fontSize:11,color:"#AEAEB2",marginBottom:8}}>{[p.size,p.colour].filter(Boolean).join(" · ")}</div>
-                  {getFinish(p)&&<div style={{fontSize:11,color:"#6C6C70",marginBottom:8,display:"flex",alignItems:"center",gap:4}}><span style={{width:8,height:8,borderRadius:"50%",background:accent,display:"inline-block",opacity:.7}}></span>{getFinish(p)}</div>}
-                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
-                    <div style={{fontSize:16,fontWeight:800,color:accent}}>{fmtPrice(p.price)}</div>
-                    {p.sku&&<div style={{fontSize:10,color:"#AEAEB2"}}>#{p.sku}</div>}
+
+                  {/* Product details */}
+                  <div style={{padding:"14px 16px 16px"}}>
+                    <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:8,marginBottom:6}}>
+                      <div style={{fontSize:17,fontWeight:700,color:"#1C1C1E",lineHeight:1.3,flex:1}}>{p.name}</div>
+                      <div style={{fontSize:20,fontWeight:800,color:accent,flexShrink:0}}>{fmtPrice(p.price)}</div>
+                    </div>
+                    {/* Specs chips */}
+                    <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:10}}>
+                      {p.size&&<span style={{background:"#F5F5F7",border:"1px solid #E5E5EA",borderRadius:20,padding:"4px 10px",fontSize:11,color:"#6C6C70",fontWeight:500}}>{p.size}</span>}
+                      {p.colour&&<span style={{background:"#F5F5F7",border:"1px solid #E5E5EA",borderRadius:20,padding:"4px 10px",fontSize:11,color:"#6C6C70",fontWeight:500}}>{p.colour}</span>}
+                      {getFinish(p)&&<span style={{background:`${accent}10`,border:`1px solid ${accent}25`,borderRadius:20,padding:"4px 10px",fontSize:11,color:accent,fontWeight:600}}>{getFinish(p)}</span>}
+                    </div>
+                    {/* Full description */}
+                    {p.description&&<p style={{fontSize:13,color:"#555",lineHeight:1.65,margin:"0 0 10px"}}>{p.description}</p>}
+                    {/* SKU */}
+                    {p.sku&&<div style={{fontSize:11,color:"#AEAEB2"}}>SKU: {p.sku}</div>}
                   </div>
-                  {p.description&&<div style={{marginTop:8,fontSize:11,color:"#6C6C70",lineHeight:1.5,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</div>}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Footer */}
-      <div style={{background:accent,padding:"28px 20px",textAlign:"center",marginTop:20}}>
-        <div style={{fontSize:18,fontWeight:800,color:"#fff",marginBottom:4}}>{company||"SLV Global"}</div>
-        <div style={{fontSize:13,color:"rgba(255,255,255,.7)"}}>{tagline||"Premium Bathroom Mirrors"}</div>
+      {/* Compact footer */}
+      <div style={{background:accent,padding:"16px 20px",textAlign:"center"}}>
+        <div style={{fontSize:15,fontWeight:800,color:"#fff"}}>{company||"SLV Global"}</div>
+        <div style={{fontSize:11,color:"rgba(255,255,255,.65)",marginTop:2}}>{tagline||"Premium Bathroom Mirrors"}</div>
       </div>
     </div>
   );
@@ -629,7 +675,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.4 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.5 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
@@ -644,8 +690,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
 // ── Preview Screen — live catalogue view + action sheet ───────────────────────
 function PreviewScreen({products,company,tagline,logo,exporting,onExportPDF}){
   const C=useT();
-  const [sheet,setSheet]=useState(null); // null | "pdf" | "share"
-  const [pgSz,setPgSz]=useState("a4");
+  const [sheet,setSheet]=useState(null);
 
   const shareLink=async()=>{
     const url=window.location.origin+"?share=1";
@@ -698,32 +743,8 @@ function PreviewScreen({products,company,tagline,logo,exporting,onExportPDF}){
             <div style={{width:40,height:4,borderRadius:2,background:C.border,margin:"12px auto 24px"}}/>
             <div style={{fontSize:13,fontWeight:700,color:C.textMuted,letterSpacing:.8,marginBottom:4}}>SHARE CATALOGUE</div>
             <Row icon="share" label="Share Link" sub="WhatsApp, Email, SMS & more" onClick={shareLink} accent/>
-            <Row icon="pdf" label="Download as PDF" sub="Saves to your device" onClick={()=>setSheet("pdf")} accent/>
+            <Row icon="pdf" label="Download as PDF" sub="A4 format · saves to your device" onClick={async()=>{ setSheet(null); await onExportPDF(); }} accent/>
             <button onClick={()=>setSheet(null)} style={{width:"100%",padding:"15px",marginTop:12,background:C.bg,border:`1px solid ${C.border}`,borderRadius:14,cursor:"pointer",color:C.textSec,fontSize:15,fontWeight:600}}>Cancel</button>
-          </div>
-        </>
-      )}
-
-      {/* ── PDF options sheet ── */}
-      {sheet==="pdf"&&(
-        <>
-          <div onClick={()=>setSheet("main")} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:200,backdropFilter:"blur(2px)"}}/>
-          <div style={{position:"fixed",bottom:0,left:0,right:0,background:C.surface,borderRadius:"24px 24px 0 0",padding:"8px 20px 40px",zIndex:201,boxShadow:"0 -8px 48px rgba(0,0,0,.22)"}}>
-            <div style={{width:40,height:4,borderRadius:2,background:C.border,margin:"12px auto 24px"}}/>
-            <div style={{fontSize:17,fontWeight:700,color:C.text,marginBottom:2}}>Download PDF</div>
-            <div style={{fontSize:13,color:C.textMuted,marginBottom:24}}>{products.length} products · {[...new Set(products.map(p=>p.category))].length} categories</div>
-            <div style={{fontSize:12,fontWeight:600,color:C.textSec,marginBottom:10}}>Page Size</div>
-            <div style={{display:"flex",gap:10,marginBottom:24}}>
-              {["a4","letter"].map(s=>(
-                <button key={s} onClick={()=>setPgSz(s)} style={{flex:1,padding:"13px",background:pgSz===s?C.accentDim:C.card,border:`2px solid ${pgSz===s?C.accent:C.border}`,borderRadius:14,cursor:"pointer",color:pgSz===s?C.accent:C.textSec,fontWeight:700,fontSize:15,transition:"all .2s"}}>
-                  {s.toUpperCase()}
-                </button>
-              ))}
-            </div>
-            <button onClick={async()=>{ setSheet(null); await onExportPDF(pgSz); }} disabled={exporting||!products.length} style={{width:"100%",padding:"17px",background:(exporting||!products.length)?C.border:C.accent,border:"none",borderRadius:16,cursor:(exporting||!products.length)?"not-allowed":"pointer",color:"#fff",fontSize:16,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
-              {exporting?<><Spinner size={18}/> Generating…</>:<><Ic n="pdf" s={20} c="#fff"/> Download PDF</>}
-            </button>
-            <button onClick={()=>setSheet("main")} style={{width:"100%",padding:"14px",marginTop:10,background:"transparent",border:"none",cursor:"pointer",color:C.textMuted,fontSize:14,fontWeight:600}}>← Back</button>
           </div>
         </>
       )}
@@ -816,7 +837,7 @@ export default function App() {
             <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
               {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)}/>}
               {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd}/>}
-              {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} exporting={exporting} onExportPDF={async pgSz=>{ setExporting(true); await generatePDF({products,company,tagline,pageSize:pgSz,logo}); setExporting(false); }}/>}
+              {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} exporting={exporting} onExportPDF={async()=>{ setExporting(true); await generatePDF({products,company,tagline,logo}); setExporting(false); }}/>}
               {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode} onLogout={handleLogout}/>}
               {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("catalogues");}} onSave={handleSave} saving={saving}/>}
             </div>
