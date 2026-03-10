@@ -8,250 +8,260 @@ const db = { from: (...a) => { if(!_sb) _sb=createClient(import.meta.env.VITE_SU
 // ── Theme ─────────────────────────────────────────────────────────────────────
 const ThemeCtx = createContext(null);
 const useT = () => useContext(ThemeCtx);
-
-const LIGHT = { bg:"#F5F5F7", surface:"#FFFFFF", card:"#FFFFFF", border:"#E5E5EA", accent:"#5B52E8", accentDim:"#5B52E810", accentMid:"#5B52E840", text:"#1C1C1E", textSec:"#6C6C70", textMuted:"#AEAEB2", success:"#34C759", warning:"#FF9500", danger:"#FF3B30", shadow:"0 1px 8px rgba(0,0,0,0.07)", isDark:false };
-const DARK  = { bg:"#0D0D1A", surface:"#13131F", card:"#1A1A2E", border:"#2A2A4A", accent:"#6C63FF", accentDim:"#6C63FF14", accentMid:"#6C63FF44", text:"#F2F2F7", textSec:"#A0A0B8", textMuted:"#5A5A7A", success:"#30D158", warning:"#FFD60A", danger:"#FF453A", shadow:"0 1px 8px rgba(0,0,0,0.35)", isDark:true };
+const LIGHT = { bg:"#F5F5F7",surface:"#FFFFFF",card:"#FFFFFF",border:"#E5E5EA",accent:"#5B52E8",accentDim:"#5B52E810",accentMid:"#5B52E840",text:"#1C1C1E",textSec:"#6C6C70",textMuted:"#AEAEB2",success:"#34C759",warning:"#FF9500",danger:"#FF3B30",shadow:"0 1px 8px rgba(0,0,0,0.07)",isDark:false };
+const DARK  = { bg:"#0D0D1A",surface:"#13131F",card:"#1A1A2E",border:"#2A2A4A",accent:"#6C63FF",accentDim:"#6C63FF14",accentMid:"#6C63FF44",text:"#F2F2F7",textSec:"#A0A0B8",textMuted:"#5A5A7A",success:"#30D158",warning:"#FFD60A",danger:"#FF453A",shadow:"0 1px 8px rgba(0,0,0,0.35)",isDark:true };
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const CATEGORIES = ["Wall Mirrors","Floor Mirrors","Vanity Mirrors","LED Mirrors","Smart Mirrors","Framed Mirrors","Frameless Mirrors","Decorative Mirrors","Other"];
 const FINISHES   = ["Matte Black","Brushed Gold","Chrome","Brushed Nickel","Rose Gold","Antique Bronze","Walnut Wood","Frameless","White","Copper","Silver","Bronze"];
 const COLOURS    = ["Silver","Gold","Black","White","Bronze","Copper","Rose Gold","Champagne","Graphite","Natural Wood","Chrome","Custom"];
-const SIZE_OPTS  = ["18×24 in","20×24 in","24×30 in","24×36 in","30×36 in","30×40 in","32×48 in","32×70 in","36×48 in","40×60 in","48×60 in","Custom"];
+const SIZE_OPTS  = ["18\u00d724 in","20\u00d724 in","24\u00d730 in","24\u00d736 in","30\u00d736 in","30\u00d740 in","32\u00d748 in","32\u00d770 in","36\u00d748 in","40\u00d760 in","48\u00d760 in","Custom"];
 const STOCK_OPTS = ["In Stock","Out of Stock","Coming Soon","Limited Edition"];
-const PDF_TPLS   = [
-  { id:"classic",   label:"Classic Grid",    desc:"2-column grid, clean & professional" },
-  { id:"showcase",  label:"Product Showcase", desc:"Full-page per product, rich detail"  },
-  { id:"compact",   label:"Compact List",    desc:"3-column dense layout"               },
-  { id:"editorial", label:"Editorial",       desc:"Magazine-style bold typography"      },
-];
-const STOCK_C = { "In Stock":"#34C759","Out of Stock":"#FF3B30","Coming Soon":"#FF9500","Limited Edition":"#8B5CF6" };
+const STOCK_C    = { "In Stock":"#34C759","Out of Stock":"#FF3B30","Coming Soon":"#FF9500","Limited Edition":"#8B5CF6" };
 
-// ── Sanitise ──────────────────────────────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────────────────
 const strip    = s => (s||"").replace(/<[^>]*>/g,"").trim();
 const safeName = s => strip(s).slice(0,120);
 const safeText = s => strip(s).slice(0,1000);
 const safeShort= s => strip(s).slice(0,200);
 const safeTags = s => strip(s).replace(/[<>"']/g,"").slice(0,200);
-const onlyNums = s => (s||"").replace(/[^0-9₹,. ]/g,"").trim();
+const onlyNums = s => (s||"").replace(/[^0-9\u20b9,. ]/g,"").trim();
+const fmtPrice = p => { if(!p) return "\u2014"; const s=p.toString().trim(); return s.startsWith("\u20b9")?s:"\u20b9"+s; };
+const getFinish= p => p.framefinish||p.frameFinish||"";
 
 // ── Image compression ─────────────────────────────────────────────────────────
-const compressImg = (file, maxW=900, q=0.75) => new Promise(res => {
-  const r = new FileReader();
-  r.onload = ev => {
-    const img = new Image();
-    img.onload = () => {
-      const sc = Math.min(1, maxW/img.width);
-      const c = document.createElement("canvas");
-      c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      res(c.toDataURL("image/jpeg", q));
-    };
-    img.src = ev.target.result;
-  };
+const compressImg = (file,maxW=900,q=0.75) => new Promise(res => {
+  const r=new FileReader();
+  r.onload=ev=>{ const img=new Image(); img.onload=()=>{ const sc=Math.min(1,maxW/img.width),c=document.createElement("canvas"); c.width=Math.round(img.width*sc); c.height=Math.round(img.height*sc); c.getContext("2d").drawImage(img,0,0,c.width,c.height); res(c.toDataURL("image/jpeg",q)); }; img.src=ev.target.result; };
   r.readAsDataURL(file);
 });
 
-// ── PDF ───────────────────────────────────────────────────────────────────────
-const hexRgb = h => { const c=(h||"#888").replace("#",""); return [parseInt(c.slice(0,2),16)||0,parseInt(c.slice(2,4),16)||0,parseInt(c.slice(4,6),16)||0]; };
-const loadImg = s => new Promise(r => { if(!s)return r(null); const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>r(i); i.onerror=()=>r(null); i.src=s; });
+// ── PDF (single premium template) ─────────────────────────────────────────────
+const hexRgb = h=>{ const c=(h||"#888").replace("#",""); return [parseInt(c.slice(0,2),16)||0,parseInt(c.slice(2,4),16)||0,parseInt(c.slice(4,6),16)||0]; };
+const loadImg = s=>new Promise(r=>{ if(!s)return r(null); const i=new Image(); i.crossOrigin="anonymous"; i.onload=()=>r(i); i.onerror=()=>r(null); i.src=s; });
 
-async function generatePDF({ products, company, tagline, template, pageSize, logo }) {
+async function generatePDF({ products, company, tagline, pageSize, logo }) {
   const { default: jsPDF } = await import("jspdf");
-  const doc = new jsPDF({ orientation:"portrait", unit:"mm", format:pageSize||"a4" });
+  const doc = new jsPDF({ orientation:"portrait",unit:"mm",format:pageSize||"a4" });
   const W=pageSize==="letter"?215.9:210, H=pageSize==="letter"?279.4:297;
-  const [ar,ag,ab]=hexRgb(LIGHT.accent);
+  const [ar,ag,ab]=hexRgb("#5B52E8");
+  const M=14;
+
   const drawImg=(img,x,y,bw,bh)=>{ if(!img)return; const iw=img.naturalWidth||1,ih=img.naturalHeight||1,s=Math.min(bw/iw,bh/ih),dw=iw*s,dh=ih*s; try{doc.addImage(img,"JPEG",x+(bw-dw)/2,y+(bh-dh)/2,dw,dh);}catch(e){} };
-  const foot=()=>{ doc.setFillColor(ar,ag,ab);doc.rect(0,H-11,W,11,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(7);doc.text(company||"SLV Global",12,H-3.5);doc.setFont("helvetica","normal");doc.text(tagline||"Premium Bathroom Mirrors",W-12,H-3.5,{align:"right"}); };
-  const sc=s=>hexRgb(STOCK_C[s]||"#888888");
+  const scRgb=s=>hexRgb(STOCK_C[s]||"#888");
+  const foot=()=>{ doc.setFillColor(ar,ag,ab); doc.rect(0,H-10,W,10,"F"); doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text(company||"SLV Global",M,H-3.5); doc.setFont("helvetica","normal"); doc.text(tagline||"Premium Bathroom Mirrors",W-M,H-3.5,{align:"right"}); };
 
-  // Cover
+  // ── Cover page ──
   doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,H,"F");
+  // subtle stripe pattern
   doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.04}));
-  for(let i=0;i<W+50;i+=20) doc.rect(i,0,8,H,"F");
+  for(let i=0;i<W+60;i+=18) doc.rect(i,0,9,H,"F");
   doc.setGState(new doc.GState({opacity:1}));
-  if(logo){const li=await loadImg(logo);if(li){try{doc.addImage(li,"PNG",W/2-25,68,50,25,undefined,"FAST");}catch(e){}}}
-  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(logo?34:42);
-  doc.text(company||"SLV Global",W/2,logo?106:114,{align:"center",maxWidth:W-30});
-  doc.setFont("helvetica","normal"); doc.setFontSize(13); doc.setGState(new doc.GState({opacity:0.78}));
-  doc.text(tagline||"Premium Bathroom Mirrors",W/2,logo?120:128,{align:"center",maxWidth:W-40});
+  // logo
+  if(logo){ const li=await loadImg(logo); if(li){ try{ doc.addImage(li,"PNG",W/2-28,65,56,28,undefined,"FAST"); }catch(e){} } }
+  // title
+  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(logo?36:44);
+  doc.text(company||"SLV Global",W/2,logo?108:115,{align:"center",maxWidth:W-30});
+  doc.setFont("helvetica","normal"); doc.setFontSize(14); doc.setGState(new doc.GState({opacity:0.75}));
+  doc.text(tagline||"Premium Bathroom Mirrors",W/2,logo?122:130,{align:"center",maxWidth:W-40});
   doc.setGState(new doc.GState({opacity:1}));
-  doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.14}));
-  doc.roundedRect(W/2-50,logo?136:148,100,16,8,8,"F");
+  // pill
+  doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.12}));
+  doc.roundedRect(W/2-52,logo?140:152,104,18,9,9,"F");
   doc.setGState(new doc.GState({opacity:1})); doc.setFontSize(10);
-  doc.text("Premium Mirror Catalogue 2025",W/2,logo?146:158,{align:"center"});
-  doc.setFontSize(9); doc.setGState(new doc.GState({opacity:0.5}));
-  doc.text(`${products.length} Products`,W/2,192,{align:"center"});
+  doc.text("Premium Mirror Catalogue 2025",W/2,logo?151:163,{align:"center"});
+  doc.setFontSize(9); doc.setGState(new doc.GState({opacity:0.45}));
+  doc.text(`${products.length} curated products`,W/2,196,{align:"center"});
   doc.setGState(new doc.GState({opacity:1}));
 
-  if(template==="classic"){
-    const IH=34,CH=78,CG=10,M=14,cW=(W-M*2-CG)/2;
-    for(const cat of [...new Set(products.map(p=>p.category))]){
-      const cp=products.filter(p=>p.category===cat);
-      doc.addPage(); doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,22,"F");
-      doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.text(cat,M,15);
-      doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.text(`${cp.length} products`,W-M,15,{align:"right"});
-      let rY=28;
-      for(let i=0;i<cp.length;i++){
-        const col=i%2,x=M+col*(cW+CG);
-        if(col===0&&i>0){rY+=CH+8;if(rY+CH>H-16){foot();doc.addPage();doc.setFillColor(ar,ag,ab);doc.rect(0,0,W,22,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(14);doc.text(cat+" (cont.)",M,15);rY=28;}}
-        const p=cp[i],y=rY,img=await loadImg(p.images?.[0]);
-        doc.setFillColor(245,245,247); doc.roundedRect(x,y,cW,CH,4,4,"F");
-        doc.setFillColor(220,220,232); doc.roundedRect(x,y,cW,IH,4,4,"F"); drawImg(img,x,y,cW,IH);
-        doc.setFillColor(...sc(p.stock)); doc.roundedRect(x+cW-32,y+2,30,6,2,2,"F");
-        doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(5); doc.text(p.stock||"In Stock",x+cW-17,y+6,{align:"center"});
-        doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text((p.category||"").toUpperCase(),x+4,y+IH+7);
-        doc.setTextColor(15,15,15); doc.setFontSize(10); doc.text(p.name||"",x+4,y+IH+14,{maxWidth:cW-8});
-        doc.setFont("helvetica","normal"); doc.setTextColor(100,100,100); doc.setFontSize(6.5);
-        doc.text([p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · "),x+4,y+IH+21,{maxWidth:cW-8});
-        if(p.description) doc.text(p.description.slice(0,60)+(p.description.length>60?"…":""),x+4,y+IH+27,{maxWidth:cW-8});
-        doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor(ar,ag,ab); doc.text(p.price||"",x+cW-4,y+CH-5,{align:"right"});
-      }
-      foot();
-    }
-  } else if(template==="showcase"){
-    for(const p of products){
+  // ── Per-category section pages ──
+  const cats=[...new Set(products.map(p=>p.category))];
+  for(const cat of cats){
+    const cp=products.filter(p=>p.category===cat);
+    // Category divider
+    doc.addPage();
+    doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,H,"F");
+    doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.04}));
+    for(let i=0;i<W+60;i+=18) doc.rect(i,0,9,H,"F");
+    doc.setGState(new doc.GState({opacity:1}));
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(32);
+    doc.text(cat,W/2,H/2-8,{align:"center",maxWidth:W-30});
+    doc.setFont("helvetica","normal"); doc.setFontSize(12); doc.setGState(new doc.GState({opacity:0.6}));
+    doc.text(`${cp.length} product${cp.length!==1?"s":""}`,W/2,H/2+8,{align:"center"});
+    doc.setGState(new doc.GState({opacity:1}));
+
+    // Products — 2 per page, large image left + details right
+    let pi=0;
+    while(pi<cp.length){
       doc.addPage();
-      const IH=110,img=await loadImg(p.images?.[0]);
-      doc.setFillColor(235,235,240); doc.rect(0,0,W,IH,"F"); drawImg(img,0,0,W,IH);
-      doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,4,"F");
-      doc.setFillColor(...sc(p.stock)); doc.roundedRect(W-50,8,46,12,3,3,"F");
-      doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.text(p.stock||"In Stock",W-27,15,{align:"center"});
-      let tX=12; (p.tags||[]).forEach(tag=>{ const tw=tag.length*3+12; doc.setFillColor(ar,ag,ab); doc.roundedRect(tX,IH-14,tw,10,2,2,"F"); doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text(tag,tX+tw/2,IH-7,{align:"center"}); tX+=tw+6; });
-      let y=IH+14;
-      doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.text((p.category||"").toUpperCase(),14,y); y+=10;
-      doc.setTextColor(10,10,10); doc.setFontSize(26); const nl=doc.splitTextToSize(p.name||"",W-28); nl.forEach((l,i)=>doc.text(l,14,y+i*10)); y+=nl.length*10+4;
-      doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:.18})); doc.line(14,y,W-14,y); doc.setGState(new doc.GState({opacity:1})); y+=9;
-      if(p.description){ doc.setFont("helvetica","normal"); doc.setTextColor(70,70,70); doc.setFontSize(10.5); const dl=doc.splitTextToSize(p.description,W-28); for(let i=0;i<Math.min(dl.length,5);i++) doc.text(dl[i],14,y+i*6.5); y+=Math.min(dl.length,5)*6.5+10; }
-      const boxes=[{l:"Size",v:p.size||"—"},{l:"Colour",v:p.colour||"—"},{l:"Frame",v:(p.framefinish||p.frameFinish||"—")},{l:"Price",v:p.price||"—"}];
-      if(y+26<H-20){ boxes.forEach((b,idx)=>{ const bx=14+idx*49; doc.setFillColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:.07})); doc.roundedRect(bx,y,44,24,5,5,"F"); doc.setGState(new doc.GState({opacity:1})); doc.setFont("helvetica","bold"); doc.setFontSize(6); doc.setTextColor(ar,ag,ab); doc.text(b.l.toUpperCase(),bx+22,y+8,{align:"center"}); doc.setFontSize(10); doc.setTextColor(15,15,15); doc.text(b.v,bx+22,y+18,{align:"center"}); }); }
-      foot();
-    }
-  } else if(template==="compact"){
-    const IH=22,CH=58,CG=7,M=14,cW=(W-M*2-CG*2)/3;
-    for(const cat of [...new Set(products.map(p=>p.category))]){
-      const cp=products.filter(p=>p.category===cat);
-      doc.addPage(); doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,18,"F");
-      doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.text(cat,M,12);
-      let rY=24;
-      for(let i=0;i<cp.length;i++){
-        const col=i%3,x=M+col*(cW+CG);
-        if(col===0&&i>0){rY+=CH+6;if(rY+CH>H-14){foot();doc.addPage();doc.setFillColor(ar,ag,ab);doc.rect(0,0,W,18,"F");doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text(cat+" (cont.)",M,12);rY=24;}}
-        const p=cp[i],y=rY,img=await loadImg(p.images?.[0]);
-        doc.setFillColor(245,245,247); doc.roundedRect(x,y,cW,CH,3,3,"F");
-        doc.setFillColor(220,220,232); doc.roundedRect(x,y,cW,IH,3,3,"F"); drawImg(img,x,y,cW,IH);
-        doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text(p.name||"",x+3,y+IH+7,{maxWidth:cW-6});
-        doc.setFont("helvetica","normal"); doc.setTextColor(110,110,110); doc.setFontSize(5.5); doc.text([p.size,p.colour].filter(Boolean).join(" · "),x+3,y+IH+14,{maxWidth:cW-6});
-        doc.setFillColor(...sc(p.stock)); doc.rect(x+3,y+CH-16,cW-6,7,"F");
-        doc.setTextColor(255,255,255); doc.setFontSize(5); doc.text(p.stock||"In Stock",x+cW/2,y+CH-11,{align:"center"});
-        doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(ar,ag,ab); doc.text(p.price||"",x+cW-3,y+CH-4,{align:"right"});
+      // light page header
+      doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,12,"F");
+      doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7);
+      doc.text(cat.toUpperCase(),M,8);
+      doc.setFont("helvetica","normal"); doc.text(`${company||"SLV Global"}`,W-M,8,{align:"right"});
+
+      let y=18;
+      for(let slot=0;slot<2&&pi<cp.length;slot++,pi++){
+        const p=cp[pi];
+        const IW=88,IH=62;
+        const img=await loadImg(p.images?.[0]);
+        // image box
+        doc.setFillColor(235,235,242); doc.roundedRect(M,y,IW,IH,4,4,"F");
+        drawImg(img,M,y,IW,IH);
+        // stock badge on image
+        doc.setFillColor(...scRgb(p.stock)); doc.roundedRect(M+2,y+2,28,7,2,2,"F");
+        doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(5.5);
+        doc.text(p.stock||"In Stock",M+16,y+6.5,{align:"center"});
+        // right panel
+        const tx=M+IW+8, tw=W-tx-M;
+        doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7);
+        doc.text((p.category||"").toUpperCase(),tx,y+8,{maxWidth:tw});
+        doc.setTextColor(20,20,20); doc.setFontSize(13);
+        const nl=doc.splitTextToSize(p.name||"",tw); nl.slice(0,2).forEach((l,i)=>doc.text(l,tx,y+17+i*7));
+        const nameLines=Math.min(nl.length,2);
+        // divider
+        doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:0.15}));
+        doc.line(tx,y+17+nameLines*7+2,tx+tw,y+17+nameLines*7+2);
+        doc.setGState(new doc.GState({opacity:1}));
+        // specs grid
+        const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLOUR",v:p.colour||"—"},{l:"FRAME",v:getFinish(p)||"—"}];
+        const specY=y+17+nameLines*7+8;
+        specs.forEach((sp,idx)=>{ const sx=tx+idx*(tw/3); doc.setFont("helvetica","bold"); doc.setFontSize(5.5); doc.setTextColor(ar,ag,ab); doc.text(sp.l,sx,specY); doc.setFont("helvetica","normal"); doc.setFontSize(8); doc.setTextColor(40,40,40); doc.text(sp.v,sx,specY+6,{maxWidth:tw/3-2}); });
+        // description
+        if(p.description){ const dy=specY+16; doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(90,90,90); const dl=doc.splitTextToSize(p.description,tw); dl.slice(0,3).forEach((l,i)=>doc.text(l,tx,dy+i*5)); }
+        // price
+        doc.setFont("helvetica","bold"); doc.setFontSize(16); doc.setTextColor(ar,ag,ab);
+        doc.text(fmtPrice(p.price),tx,y+IH-2);
+        // sku
+        if(p.sku){ doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(160,160,160); doc.text("SKU: "+p.sku,tx+tw,y+IH-2,{align:"right"}); }
+
+        y+=IH+10;
+        // separator between two products on same page
+        if(slot===0&&pi+1<cp.length){ doc.setDrawColor(220,220,230); doc.setGState(new doc.GState({opacity:0.6})); doc.line(M,y-4,W-M,y-4); doc.setGState(new doc.GState({opacity:1})); }
       }
       foot();
-    }
-  } else {
-    for(const cat of [...new Set(products.map(p=>p.category))]){
-      const cp=products.filter(p=>p.category===cat); let pi=0,fp=true;
-      while(pi<cp.length){
-        doc.addPage(); doc.setFillColor(ar,ag,ab); doc.rect(0,0,6,H,"F");
-        doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.text(cat.toUpperCase(),4.2,H/2,{angle:90,align:"center"});
-        let y=12;
-        if(fp){doc.setFillColor(ar,ag,ab);doc.setGState(new doc.GState({opacity:.09}));doc.rect(10,y,W-16,20,"F");doc.setGState(new doc.GState({opacity:1}));doc.setTextColor(ar,ag,ab);doc.setFont("helvetica","bold");doc.setFontSize(20);doc.text(cat,14,y+14);y+=27;fp=false;}
-        if(pi<cp.length){
-          const p=cp[pi],FH=70,IW=98,img=await loadImg(p.images?.[0]);
-          doc.setFillColor(235,235,240); doc.rect(10,y,IW,FH,"F"); drawImg(img,10,y,IW,FH);
-          const tx=10+IW+10,tw=W-tx-10;
-          doc.setFillColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:.06})); doc.rect(tx,y,tw,FH,"F"); doc.setGState(new doc.GState({opacity:1}));
-          doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text((p.category||"").toUpperCase(),tx+4,y+10);
-          doc.setTextColor(15,15,15); doc.setFontSize(14); const nl=doc.splitTextToSize(p.name||"",tw-6); nl.slice(0,2).forEach((l,i)=>doc.text(l,tx+4,y+20+i*9));
-          doc.setFont("helvetica","normal"); doc.setTextColor(90,90,90); doc.setFontSize(8);
-          doc.text([p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · "),tx+4,y+40,{maxWidth:tw-6});
-          if(p.description) doc.text(p.description.slice(0,80),tx+4,y+48,{maxWidth:tw-6});
-          doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.setTextColor(ar,ag,ab); doc.text(p.price||"",tx+4,y+FH-6);
-          pi++; y+=FH+14;
-        }
-        const cW=(W-26)/2;
-        while(pi<cp.length&&y+44<H-16){
-          const p1=cp[pi++],p2=pi<cp.length?cp[pi++]:null;
-          for(const [p,x] of [[p1,10],[p2,16+cW]].filter(([p])=>p)){
-            doc.setFillColor(245,245,247); doc.roundedRect(x,y,cW,40,3,3,"F");
-            doc.setFillColor(220,220,232); doc.roundedRect(x,y,cW,20,3,3,"F");
-            const img=await loadImg(p.images?.[0]); drawImg(img,x,y,cW,20);
-            doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(8); doc.text(p.name||"",x+4,y+26,{maxWidth:cW-8});
-            doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(ar,ag,ab); doc.text(p.price||"",x+cW-4,y+36,{align:"right"});
-          }
-          y+=48;
-        }
-        foot();
-      }
     }
   }
   doc.save(`${(company||"SLV-Global").replace(/\s+/g,"-")}-Catalogue.pdf`);
 }
 
-// ── Micro-components ──────────────────────────────────────────────────────────
-function Spinner({ size=20 }) {
-  const C = useT();
-  return <div style={{ width:size,height:size,border:`2px solid ${C.accentMid}`,borderTop:`2px solid ${C.accent}`,borderRadius:"50%",animation:"spin .7s linear infinite",flexShrink:0 }}/>;
-}
+// ── PIN Login ─────────────────────────────────────────────────────────────────
+function PinScreen({ onUnlock }) {
+  const [pin, setPin] = useState("");
+  const [shake, setShake] = useState(false);
+  const [dots, setDots] = useState([false,false,false,false]);
+  const CORRECT = import.meta.env.VITE_APP_PIN || "1234";
 
-function LazyImg({ src, alt, style, radius=0 }) {
-  const C = useT();
-  const [ok, setOk] = useState(false);
-  if (!src) return (
-    <div style={{ ...style,borderRadius:radius,background:C.border,display:"flex",alignItems:"center",justifyContent:"center" }}>
-      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke={C.textMuted} strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
-    </div>
-  );
+  const press = d => {
+    if(pin.length>=4) return;
+    const next = pin+d;
+    setDots((_,i)=>i<next.length);
+    setPin(next);
+    if(next.length===4){
+      if(next===CORRECT){
+        setTimeout(()=>onUnlock(),200);
+      } else {
+        setShake(true);
+        setTimeout(()=>{ setPin(""); setDots([false,false,false,false]); setShake(false); },600);
+      }
+    }
+  };
+
+  const del = () => {
+    const next=pin.slice(0,-1);
+    setPin(next);
+    setDots((_,i)=>i<next.length);
+  };
+
+  const keys=[["1","2","3"],["4","5","6"],["7","8","9"],["",  "0","⌫"]];
+
   return (
-    <div style={{ ...style,borderRadius:radius,background:C.border,position:"relative",overflow:"hidden" }}>
-      {!ok && <div style={{ position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center" }}><Spinner size={18}/></div>}
-      <img src={src} alt={alt||""} loading="lazy" decoding="async" onLoad={()=>setOk(true)} style={{ width:"100%",height:"100%",objectFit:"cover",opacity:ok?1:0,transition:"opacity .3s",display:"block" }}/>
+    <div style={{ height:"100dvh",background:"#5B52E8",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"Inter,system-ui,sans-serif" }}>
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}} @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}} *{box-sizing:border-box}`}</style>
+      {/* Logo / Title */}
+      <div style={{ marginBottom:48,textAlign:"center" }}>
+        <div style={{ fontSize:40,marginBottom:8 }}>🪞</div>
+        <div style={{ fontSize:26,fontWeight:800,color:"#fff",letterSpacing:-.5 }}>SLV Global</div>
+        <div style={{ fontSize:13,color:"rgba(255,255,255,.6)",marginTop:4 }}>Enter PIN to continue</div>
+      </div>
+
+      {/* Dots */}
+      <div style={{ display:"flex",gap:16,marginBottom:44,animation:shake?"shake .5s ease":"none" }}>
+        {[0,1,2,3].map(i=>(
+          <div key={i} style={{ width:14,height:14,borderRadius:"50%",background:pin.length>i?"#fff":"rgba(255,255,255,.3)",transition:"background .15s",border:"2px solid rgba(255,255,255,.5)" }}/>
+        ))}
+      </div>
+
+      {/* Keypad */}
+      <div style={{ display:"grid",gridTemplateColumns:"repeat(3,72px)",gap:14 }}>
+        {keys.flat().map((k,i)=>{
+          if(k==="") return <div key={i}/>;
+          const isDel=k==="⌫";
+          return (
+            <button key={i} onClick={()=>isDel?del():press(k)} style={{ width:72,height:72,borderRadius:"50%",border:"none",cursor:"pointer",background:isDel?"rgba(255,255,255,.08)":"rgba(255,255,255,.15)",color:"#fff",fontSize:isDel?20:24,fontWeight:isDel?400:600,fontFamily:"inherit",transition:"background .15s,transform .1s",WebkitTapHighlightColor:"transparent" }}
+              onTouchStart={e=>e.currentTarget.style.background=isDel?"rgba(255,255,255,.18)":"rgba(255,255,255,.3)"}
+              onTouchEnd={e=>e.currentTarget.style.background=isDel?"rgba(255,255,255,.08)":"rgba(255,255,255,.15)"}>
+              {k}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-// Icon map
+// ── Icons ─────────────────────────────────────────────────────────────────────
 const ICONS = {
-  dashboard: <><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
-  catalogue: <><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></>,
-  inventory: <><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></>,
-  settings:  <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></>,
-  plus:  <><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>,
-  edit:  <><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></>,
-  share: <><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></>,
-  back:  <><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></>,
-  more:  <><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></>,
-  search:<><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>,
-  filter:<><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></>,
-  camera:<><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></>,
-  ai:    <><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z"/></>,
-  trend: <><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></>,
-  trash: <><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></>,
-  eye:   <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>,
-  pdf:   <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></>,
-  chevron:<><polyline points="9 18 15 12 9 6"/></>,
-  moon:  <><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></>,
-  sun:   <><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></>,
-  x:     <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+  dashboard:<><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></>,
+  catalogue:<><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></>,
+  inventory:<><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></>,
+  settings: <><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06-.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></>,
+  plus:     <><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></>,
+  edit:     <><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></>,
+  share:    <><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></>,
+  back:     <><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></>,
+  more:     <><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></>,
+  search:   <><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>,
+  filter:   <><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></>,
+  camera:   <><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></>,
+  ai:       <><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3z"/></>,
+  trash:    <><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></>,
+  eye:      <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></>,
+  pdf:      <><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></>,
+  chevron:  <><polyline points="9 18 15 12 9 6"/></>,
+  moon:     <><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></>,
+  sun:      <><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></>,
+  x:        <><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></>,
+  lock:     <><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></>,
 };
-const Ic = ({ n, s=20, c="currentColor" }) => (
+const Ic = ({n,s=20,c="currentColor"}) => (
   <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{ICONS[n]}</svg>
 );
 
-// ── Bottom Nav ────────────────────────────────────────────────────────────────
-function BottomNav({ active, onNav }) {
-  const C = useT();
-  const tabs = [
-    { id:"dashboard", label:"DASHBOARD", icon:"dashboard" },
-    { id:"catalogues",label:"CATALOGUES",icon:"catalogue" },
-    { id:"inventory", label:"INVENTORY", icon:"inventory" },
-    { id:"settings",  label:"SETTINGS",  icon:"settings"  },
-  ];
+// ── Spinner & LazyImg ─────────────────────────────────────────────────────────
+function Spinner({size=20}){ const C=useT(); return <div style={{width:size,height:size,border:`2px solid ${C.accentMid}`,borderTop:`2px solid ${C.accent}`,borderRadius:"50%",animation:"spin .7s linear infinite",flexShrink:0}}/>; }
+
+function LazyImg({src,alt,style,radius=0}){
+  const C=useT(); const [ok,setOk]=useState(false);
+  if(!src) return <div style={{...style,borderRadius:radius,background:C.border,display:"flex",alignItems:"center",justifyContent:"center"}}><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={C.textMuted} strokeWidth="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>;
   return (
-    <div style={{ position:"fixed",bottom:0,left:0,right:0,background:C.surface,borderTop:`1px solid ${C.border}`,display:"flex",zIndex:100,paddingBottom:"env(safe-area-inset-bottom)",boxShadow:C.shadow }}>
+    <div style={{...style,borderRadius:radius,background:C.border,position:"relative",overflow:"hidden"}}>
+      {!ok&&<div style={{position:"absolute",inset:0,display:"flex",alignItems:"center",justifyContent:"center"}}><Spinner size={18}/></div>}
+      <img src={src} alt={alt||""} loading="lazy" decoding="async" onLoad={()=>setOk(true)} style={{width:"100%",height:"100%",objectFit:"cover",opacity:ok?1:0,transition:"opacity .3s",display:"block"}}/>
+    </div>
+  );
+}
+
+// ── Bottom Nav ────────────────────────────────────────────────────────────────
+function BottomNav({active,onNav}){
+  const C=useT();
+  const tabs=[{id:"dashboard",label:"DASHBOARD",icon:"dashboard"},{id:"catalogues",label:"CATALOGUES",icon:"catalogue"},{id:"inventory",label:"INVENTORY",icon:"inventory"},{id:"settings",label:"SETTINGS",icon:"settings"}];
+  return (
+    <div style={{position:"fixed",bottom:0,left:0,right:0,background:C.surface,borderTop:`1px solid ${C.border}`,display:"flex",zIndex:100,paddingBottom:"env(safe-area-inset-bottom)",boxShadow:C.shadow}}>
       {tabs.map(t=>(
-        <button key={t.id} onClick={()=>onNav(t.id)} style={{ flex:1,flexDirection:"column",alignItems:"center",justifyContent:"center",gap:3,padding:"10px 0 8px",background:"transparent",border:"none",cursor:"pointer",color:active===t.id?C.accent:C.textMuted,display:"flex",transition:"color .2s" }}>
+        <button key={t.id} onClick={()=>onNav(t.id)} style={{flex:1,flexDirection:"column",alignItems:"center",justifyContent:"center",gap:3,padding:"10px 0 8px",background:"transparent",border:"none",cursor:"pointer",color:active===t.id?C.accent:C.textMuted,display:"flex",transition:"color .2s"}}>
           <Ic n={t.icon} s={21} c={active===t.id?C.accent:C.textMuted}/>
-          <span style={{ fontSize:9,fontWeight:700,letterSpacing:.4 }}>{t.label}</span>
+          <span style={{fontSize:9,fontWeight:700,letterSpacing:.4}}>{t.label}</span>
         </button>
       ))}
     </div>
@@ -259,56 +269,48 @@ function BottomNav({ active, onNav }) {
 }
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
-function DashboardScreen({ products, onNav }) {
-  const C = useT();
-  const cats = [...new Set(products.map(p=>p.category))];
-  const cols = cats.map(cat=>({ id:cat, name:cat, count:products.filter(p=>p.category===cat).length, cover:products.find(p=>p.category===cat&&p.images?.[0])?.images?.[0]||null }));
-
+function DashboardScreen({products,onNav}){
+  const C=useT();
+  const cats=[...new Set(products.map(p=>p.category))];
+  const cols=cats.map(cat=>({id:cat,name:cat,count:products.filter(p=>p.category===cat).length,cover:products.find(p=>p.category===cat&&p.images?.[0])?.images?.[0]||null}));
   return (
-    <div style={{ flex:1,overflowY:"auto",paddingBottom:80 }}>
-      <div style={{ background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"18px 20px 16px",boxShadow:C.shadow }}>
-        <div style={{ fontSize:24,fontWeight:800,color:C.text,letterSpacing:-.4 }}>SLV Global</div>
-        <div style={{ fontSize:13,color:C.textMuted,marginTop:2 }}>Mirror Catalogue Builder</div>
+    <div style={{flex:1,overflowY:"auto",paddingBottom:80}}>
+      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"18px 20px 16px",boxShadow:C.shadow}}>
+        <div style={{fontSize:24,fontWeight:800,color:C.text,letterSpacing:-.4}}>SLV Global</div>
+        <div style={{fontSize:13,color:C.textMuted,marginTop:2}}>Mirror Catalogue Builder</div>
       </div>
-
-      <div style={{ padding:"20px 16px" }}>
-        <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:24 }}>
-          {[{ label:"Collections",value:cols.length },{ label:"Total Mirrors",value:products.length }].map(s=>(
-            <div key={s.label} style={{ background:C.card,borderRadius:16,padding:"16px 18px",border:`1px solid ${C.border}`,boxShadow:C.shadow }}>
-              <div style={{ fontSize:12,color:C.textSec,marginBottom:8,fontWeight:500 }}>{s.label}</div>
-              <div style={{ fontSize:34,fontWeight:800,color:C.accent,lineHeight:1 }}>{s.value}</div>
+      <div style={{padding:"20px 16px"}}>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:24}}>
+          {[{label:"Collections",value:cols.length},{label:"Total Mirrors",value:products.length}].map(s=>(
+            <div key={s.label} style={{background:C.card,borderRadius:16,padding:"16px 18px",border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+              <div style={{fontSize:12,color:C.textSec,marginBottom:8,fontWeight:500}}>{s.label}</div>
+              <div style={{fontSize:34,fontWeight:800,color:C.accent,lineHeight:1}}>{s.value}</div>
             </div>
           ))}
         </div>
-
-        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14 }}>
-          <span style={{ fontSize:17,fontWeight:700,color:C.text }}>Collections</span>
-          <button onClick={()=>onNav("catalogues")} style={{ background:"transparent",border:"none",cursor:"pointer",color:C.accent,fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:3 }}>
-            View All <Ic n="chevron" s={14} c={C.accent}/>
-          </button>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14}}>
+          <span style={{fontSize:17,fontWeight:700,color:C.text}}>Collections</span>
+          <button onClick={()=>onNav("catalogues")} style={{background:"transparent",border:"none",cursor:"pointer",color:C.accent,fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:3}}>View All <Ic n="chevron" s={14} c={C.accent}/></button>
         </div>
-
-        {cols.length===0 ? (
-          <div style={{ textAlign:"center",padding:"48px 20px",background:C.card,borderRadius:20,border:`1px solid ${C.border}` }}>
-            <div style={{ fontSize:44,marginBottom:12,opacity:.25 }}>🪞</div>
-            <div style={{ fontSize:15,fontWeight:600,color:C.textSec,marginBottom:8 }}>No mirrors yet</div>
-            <button onClick={()=>onNav("add-product")} style={{ marginTop:4,padding:"10px 24px",background:C.accent,border:"none",borderRadius:12,cursor:"pointer",color:"#fff",fontSize:14,fontWeight:700 }}>Add First Mirror</button>
+        {cols.length===0?(
+          <div style={{textAlign:"center",padding:"48px 20px",background:C.card,borderRadius:20,border:`1px solid ${C.border}`}}>
+            <div style={{fontSize:44,marginBottom:12,opacity:.25}}>🪞</div>
+            <div style={{fontSize:15,fontWeight:600,color:C.textSec,marginBottom:8}}>No mirrors yet</div>
+            <button onClick={()=>onNav("add-product")} style={{marginTop:4,padding:"10px 24px",background:C.accent,border:"none",borderRadius:12,cursor:"pointer",color:"#fff",fontSize:14,fontWeight:700}}>Add First Mirror</button>
           </div>
-        ) : (
-          <div style={{ display:"flex",flexDirection:"column",gap:14 }}>
+        ):(
+          <div style={{display:"flex",flexDirection:"column",gap:14}}>
             {cols.slice(0,4).map(cat=>(
-              <div key={cat.id} style={{ background:C.card,borderRadius:20,overflow:"hidden",border:`1px solid ${C.border}`,boxShadow:C.shadow }}>
-                <div style={{ height:150,overflow:"hidden" }}>
-                  <LazyImg src={cat.cover} alt={cat.name} style={{ width:"100%",height:150 }}/>
-                </div>
-                <div style={{ padding:"14px 16px" }}>
-                  <div style={{ fontSize:16,fontWeight:700,color:C.text,marginBottom:2 }}>{cat.name}</div>
-                  <div style={{ fontSize:12,color:C.textMuted,marginBottom:12 }}>{cat.count} Mirror{cat.count!==1?"s":""}</div>
-                  <div style={{ display:"flex",gap:8 }}>
-                    <button onClick={()=>onNav("inventory")} style={{ flex:1,padding:"10px 0",background:C.accent,border:"none",borderRadius:12,cursor:"pointer",color:"#fff",fontSize:13,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6 }}>
+              <div key={cat.id} style={{background:C.card,borderRadius:20,overflow:"hidden",border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+                <div style={{height:150,overflow:"hidden"}}><LazyImg src={cat.cover} alt={cat.name} style={{width:"100%",height:150}}/></div>
+                <div style={{padding:"14px 16px"}}>
+                  <div style={{fontSize:16,fontWeight:700,color:C.text,marginBottom:2}}>{cat.name}</div>
+                  <div style={{fontSize:12,color:C.textMuted,marginBottom:12}}>{cat.count} Mirror{cat.count!==1?"s":""}</div>
+                  <div style={{display:"flex",gap:8}}>
+                    <button onClick={()=>onNav("inventory")} style={{flex:1,padding:"10px 0",background:C.accent,border:"none",borderRadius:12,cursor:"pointer",color:"#fff",fontSize:13,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
                       <Ic n="edit" s={14} c="#fff"/> Edit Catalogue
                     </button>
-                    <button onClick={()=>{ navigator.clipboard?.writeText(window.location.origin+"?share=1"); alert("Share link copied!"); }} style={{ width:44,background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>
+                    <button onClick={()=>onNav("share")} style={{width:44,background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
                       <Ic n="share" s={16} c={C.accent}/>
                     </button>
                   </div>
@@ -318,238 +320,125 @@ function DashboardScreen({ products, onNav }) {
           </div>
         )}
       </div>
-      <button onClick={()=>onNav("add-product")} style={{ position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90 }}>
+      <button onClick={()=>onNav("add-product")} style={{position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90}}>
         <Ic n="plus" s={24} c="#fff"/>
       </button>
     </div>
   );
 }
 
-// ── Catalogue / Product List ──────────────────────────────────────────────────
-function CatalogueScreen({ products, onBack, onEdit, onAdd }) {
-  const C = useT();
-  const [q, setQ] = useState("");
-  const [chip, setChip] = useState("All");
-  const chips = ["All","Wall","Floor","Vanity","LED"];
-
-  const filtered = products.filter(p => {
-    const s = q.toLowerCase();
-    return (!s||p.name?.toLowerCase().includes(s)||p.size?.toLowerCase().includes(s)||p.colour?.toLowerCase().includes(s))
-      && (chip==="All"||p.category?.toLowerCase().includes(chip.toLowerCase()));
-  });
-
+// ── Catalogue Screen ──────────────────────────────────────────────────────────
+function CatalogueScreen({products,onBack,onEdit,onAdd}){
+  const C=useT(); const [q,setQ]=useState(""); const [chip,setChip]=useState("All");
+  const chips=["All","Wall","Floor","Vanity","LED"];
+  const filtered=products.filter(p=>{ const s=q.toLowerCase(); return (!s||p.name?.toLowerCase().includes(s)||p.size?.toLowerCase().includes(s)||p.colour?.toLowerCase().includes(s))&&(chip==="All"||p.category?.toLowerCase().includes(chip.toLowerCase())); });
   return (
-    <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden" }}>
-      <div style={{ background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px 14px",flexShrink:0 }}>
-        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:14 }}>
-          <div style={{ display:"flex",alignItems:"center",gap:12 }}>
-            <button onClick={onBack} style={{ background:"transparent",border:"none",cursor:"pointer",padding:4,display:"flex" }}><Ic n="back" s={22} c={C.text}/></button>
-            <span style={{ fontSize:20,fontWeight:700,color:C.text }}>Mirror Catalogue</span>
-          </div>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px 14px",flexShrink:0}}>
+        <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:14}}>
+          <button onClick={onBack} style={{background:"transparent",border:"none",cursor:"pointer",padding:4,display:"flex"}}><Ic n="back" s={22} c={C.text}/></button>
+          <span style={{fontSize:20,fontWeight:700,color:C.text}}>Mirror Catalogue</span>
         </div>
-        <div style={{ display:"flex",alignItems:"center",background:C.bg,borderRadius:14,padding:"10px 14px",gap:8,border:`1px solid ${C.border}`,marginBottom:12 }}>
+        <div style={{display:"flex",alignItems:"center",background:C.bg,borderRadius:14,padding:"10px 14px",gap:8,border:`1px solid ${C.border}`,marginBottom:12}}>
           <Ic n="search" s={17} c={C.textMuted}/>
-          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search by name, size, colour…" style={{ flex:1,background:"transparent",border:"none",outline:"none",color:C.text,fontSize:14,fontFamily:"inherit" }}/>
+          <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search by name, size, colour…" style={{flex:1,background:"transparent",border:"none",outline:"none",color:C.text,fontSize:14,fontFamily:"inherit"}}/>
         </div>
-        <div style={{ display:"flex",gap:8,overflowX:"auto",paddingBottom:2 }}>
-          {chips.map(c=>(
-            <button key={c} onClick={()=>setChip(c)} style={{ padding:"7px 18px",borderRadius:50,border:`1px solid ${chip===c?C.accent:C.border}`,cursor:"pointer",fontWeight:600,fontSize:13,flexShrink:0,background:chip===c?C.accent:C.card,color:chip===c?"#fff":C.textSec,transition:"all .2s" }}>
-              {c}
-            </button>
-          ))}
+        <div style={{display:"flex",gap:8,overflowX:"auto",paddingBottom:2}}>
+          {chips.map(c=><button key={c} onClick={()=>setChip(c)} style={{padding:"7px 18px",borderRadius:50,border:`1px solid ${chip===c?C.accent:C.border}`,cursor:"pointer",fontWeight:600,fontSize:13,flexShrink:0,background:chip===c?C.accent:C.card,color:chip===c?"#fff":C.textSec,transition:"all .2s"}}>{c}</button>)}
         </div>
       </div>
-      <div style={{ flex:1,overflowY:"auto",padding:"12px 16px",paddingBottom:80 }}>
-        {filtered.length===0 ? (
-          <div style={{ textAlign:"center",padding:"60px 20px" }}>
-            <div style={{ fontSize:40,opacity:.2,marginBottom:10 }}>🪞</div>
-            <div style={{ fontSize:15,color:C.textSec,fontWeight:600 }}>No mirrors found</div>
-          </div>
-        ) : (
-          <div style={{ display:"flex",flexDirection:"column",gap:10 }}>
+      <div style={{flex:1,overflowY:"auto",padding:"12px 16px",paddingBottom:80}}>
+        {filtered.length===0?(<div style={{textAlign:"center",padding:"60px 20px"}}><div style={{fontSize:40,opacity:.2,marginBottom:10}}>🪞</div><div style={{fontSize:15,color:C.textSec,fontWeight:600}}>No mirrors found</div></div>):(
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
             {filtered.map(p=>(
-              <div key={p.id} style={{ background:C.card,borderRadius:16,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,border:`1px solid ${C.border}`,boxShadow:C.shadow }}>
-                <LazyImg src={p.images?.[0]} alt={p.name} style={{ width:80,height:80,flexShrink:0 }} radius={12}/>
-                <div style={{ flex:1,minWidth:0 }}>
-                  <div style={{ fontSize:15,fontWeight:700,color:C.text,marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>{p.name}</div>
-                  <div style={{ fontSize:12,color:C.textMuted,marginBottom:4 }}>{[p.size,p.colour].filter(Boolean).join(" · ")}</div>
-                  <div style={{ fontSize:14,fontWeight:700,color:C.accent }}>{p.price||"—"}</div>
+              <div key={p.id} style={{background:C.card,borderRadius:16,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+                <LazyImg src={p.images?.[0]} alt={p.name} style={{width:80,height:80,flexShrink:0}} radius={12}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</div>
+                  <div style={{fontSize:12,color:C.textMuted,marginBottom:4}}>{[p.size,p.colour].filter(Boolean).join(" · ")}</div>
+                  <div style={{fontSize:14,fontWeight:700,color:C.accent}}>{fmtPrice(p.price)}</div>
                 </div>
-                <button onClick={()=>onEdit(p)} style={{ width:36,height:36,borderRadius:10,background:C.accentDim,border:`1px solid ${C.accentMid}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0 }}>
-                  <Ic n="edit" s={15} c={C.accent}/>
-                </button>
+                <button onClick={()=>onEdit(p)} style={{width:36,height:36,borderRadius:10,background:C.accentDim,border:`1px solid ${C.accentMid}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="edit" s={15} c={C.accent}/></button>
               </div>
             ))}
           </div>
         )}
       </div>
-      <button onClick={onAdd} style={{ position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90 }}>
-        <Ic n="plus" s={24} c="#fff"/>
-      </button>
+      <button onClick={onAdd} style={{position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90}}><Ic n="plus" s={24} c="#fff"/></button>
     </div>
   );
 }
 
 // ── Edit Mirror ───────────────────────────────────────────────────────────────
-function EditMirrorScreen({ product, onBack, onSave, saving }) {
-  const C = useT();
-  const empty = { name:"",category:CATEGORIES[0],size:SIZE_OPTS[3],colour:COLOURS[0],price:"",description:"",tags:"",images:[],frameFinish:FINISHES[0],stock:"In Stock",sku:"",features:"" };
-  const [form, setForm] = useState(product ? { ...empty,...product, tags:product.tags?.join(", ")||"", images:product.images||[] } : empty);
-  const [aiLoad, setAiLoad] = useState(false);
-  const [aiErr, setAiErr]   = useState("");
-  const fileRef = useRef();
+function EditMirrorScreen({product,onBack,onSave,saving}){
+  const C=useT();
+  const empty={name:"",category:CATEGORIES[0],size:SIZE_OPTS[3],colour:COLOURS[0],price:"",description:"",tags:"",images:[],framefinish:FINISHES[0],stock:"In Stock",sku:"",features:""};
+  const [form,setForm]=useState(product?{...empty,...product,tags:product.tags?.join(", ")||"",images:product.images||[],framefinish:product.framefinish||product.frameFinish||FINISHES[0]}:empty);
+  const [aiLoad,setAiLoad]=useState(false); const [aiErr,setAiErr]=useState(""); const fileRef=useRef();
 
-  const handleImgs = async e => {
-    const files = [...e.target.files];
-    if (!files.length) return;
-    const rem = 3 - form.images.length;
-    const compressed = await Promise.all(files.slice(0,rem).map(f=>compressImg(f)));
-    setForm(f=>({ ...f, images:[...f.images,...compressed] }));
-    e.target.value="";
-  };
+  const handleImgs=async e=>{ const files=[...e.target.files]; if(!files.length)return; const compressed=await Promise.all(files.slice(0,3-form.images.length).map(f=>compressImg(f))); setForm(f=>({...f,images:[...f.images,...compressed]})); e.target.value=""; };
 
-  const genDesc = async () => {
-    if (!form.name) return;
-    setAiLoad(true); setAiErr("");
-    try {
-      const res = await fetch("/api/generate", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ name:form.name, category:form.category, size:form.size, colour:form.colour, frameFinish:form.frameFinish, features:form.features }) });
-      const data = await res.json();
-      if (data.description) setForm(f=>({...f,description:data.description}));
-      else setAiErr(data.error||"Could not generate.");
-    } catch { setAiErr("Network error."); }
-    setAiLoad(false);
-  };
+  const genDesc=async()=>{ if(!form.name)return; setAiLoad(true); setAiErr(""); try{ const res=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.name,category:form.category,size:form.size,colour:form.colour,frameFinish:form.framefinish,features:form.features})}); const data=await res.json(); if(data.description) setForm(f=>({...f,description:data.description})); else setAiErr(data.error||"Could not generate."); }catch{ setAiErr("Network error."); } setAiLoad(false); };
 
-  const inp = { width:"100%",padding:"12px 14px",borderRadius:12,border:`1px solid ${C.border}`,fontSize:14,outline:"none",background:C.card,color:C.text,boxSizing:"border-box",fontFamily:"inherit" };
-  const lbl = { fontSize:12,fontWeight:600,color:C.textSec,marginBottom:6,display:"block" };
+  const inp={width:"100%",padding:"12px 14px",borderRadius:12,border:`1px solid ${C.border}`,fontSize:14,outline:"none",background:C.card,color:C.text,boxSizing:"border-box",fontFamily:"inherit"};
+  const lbl={fontSize:12,fontWeight:600,color:C.textSec,marginBottom:6,display:"block"};
 
   return (
-    <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden" }}>
-      <div style={{ background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",display:"flex",alignItems:"center",gap:12,flexShrink:0 }}>
-        <button onClick={onBack} style={{ background:"transparent",border:"none",cursor:"pointer",padding:4,display:"flex" }}><Ic n="back" s={22} c={C.text}/></button>
-        <span style={{ fontSize:18,fontWeight:700,color:C.text }}>{product?"Edit Mirror":"Add Mirror"}</span>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",display:"flex",alignItems:"center",gap:12,flexShrink:0}}>
+        <button onClick={onBack} style={{background:"transparent",border:"none",cursor:"pointer",padding:4,display:"flex"}}><Ic n="back" s={22} c={C.text}/></button>
+        <span style={{fontSize:18,fontWeight:700,color:C.text}}>{product?"Edit Mirror":"Add Mirror"}</span>
       </div>
-
-      <div style={{ flex:1,overflowY:"auto",padding:"20px 16px",paddingBottom:100 }}>
-
+      <div style={{flex:1,overflowY:"auto",padding:"20px 16px",paddingBottom:100}}>
         {/* Photos */}
-        <div style={{ marginBottom:22 }}>
-          <label style={lbl}>Photos <span style={{ color:C.textMuted,fontWeight:400 }}>(up to 3)</span></label>
-          <div style={{ display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10 }}>
+        <div style={{marginBottom:22}}>
+          <label style={lbl}>Photos <span style={{color:C.textMuted,fontWeight:400}}>(up to 3)</span></label>
+          <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10}}>
             {form.images.map((img,i)=>(
-              <div key={i} style={{ position:"relative",aspectRatio:"1",borderRadius:14,overflow:"hidden",border:`1px solid ${C.border}` }}>
-                <LazyImg src={img} alt={`p${i}`} style={{ width:"100%",height:"100%" }}/>
-                <button onClick={()=>setForm(f=>({...f,images:f.images.filter((_,j)=>j!==i)}))} style={{ position:"absolute",top:5,right:5,width:24,height:24,borderRadius:"50%",background:"rgba(0,0,0,.6)",border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>
-                  <Ic n="x" s={13} c="#fff"/>
-                </button>
+              <div key={i} style={{position:"relative",aspectRatio:"1",borderRadius:14,overflow:"hidden",border:`1px solid ${C.border}`}}>
+                <LazyImg src={img} alt={`p${i}`} style={{width:"100%",height:"100%"}}/>
+                <button onClick={()=>setForm(f=>({...f,images:f.images.filter((_,j)=>j!==i)}))} style={{position:"absolute",top:5,right:5,width:24,height:24,borderRadius:"50%",background:"rgba(0,0,0,.6)",border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="x" s={13} c="#fff"/></button>
               </div>
             ))}
             {form.images.length<3&&(
-              <button onClick={()=>fileRef.current.click()} style={{ aspectRatio:"1",borderRadius:14,border:`2px dashed ${C.accentMid}`,background:C.accentDim,cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:6,color:C.accent }}>
-                <Ic n="camera" s={22} c={C.accent}/>
-                <span style={{ fontSize:11,fontWeight:600 }}>Add Photo</span>
+              <button onClick={()=>fileRef.current.click()} style={{aspectRatio:"1",borderRadius:14,border:`2px dashed ${C.accentMid}`,background:C.accentDim,cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:6,color:C.accent}}>
+                <Ic n="camera" s={22} c={C.accent}/><span style={{fontSize:11,fontWeight:600}}>Add Photo</span>
               </button>
             )}
           </div>
-          <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleImgs} style={{ display:"none" }}/>
+          <input ref={fileRef} type="file" accept="image/*" multiple onChange={handleImgs} style={{display:"none"}}/>
         </div>
-
-        {/* Name */}
-        <div style={{ marginBottom:16 }}>
-          <label style={lbl}>Product Name *</label>
-          <input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value.slice(0,120)}))} placeholder="e.g. Luminary LED Backlit Mirror" maxLength={120} style={inp}/>
+        <div style={{marginBottom:16}}><label style={lbl}>Product Name *</label><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value.slice(0,120)}))} placeholder="e.g. Luminary LED Backlit Mirror" maxLength={120} style={inp}/></div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
+          <div><label style={lbl}>Size *</label><select value={form.size} onChange={e=>setForm(f=>({...f,size:e.target.value}))} style={{...inp,cursor:"pointer"}}>{SIZE_OPTS.map(s=><option key={s}>{s}</option>)}</select></div>
+          <div><label style={lbl}>Colour *</label><select value={form.colour} onChange={e=>setForm(f=>({...f,colour:e.target.value}))} style={{...inp,cursor:"pointer"}}>{COLOURS.map(c=><option key={c}>{c}</option>)}</select></div>
         </div>
-
-        {/* Size + Colour */}
-        <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16 }}>
-          <div>
-            <label style={lbl}>Size *</label>
-            <select value={form.size} onChange={e=>setForm(f=>({...f,size:e.target.value}))} style={{ ...inp,cursor:"pointer" }}>
-              {SIZE_OPTS.map(s=><option key={s}>{s}</option>)}
-            </select>
-          </div>
-          <div>
-            <label style={lbl}>Colour *</label>
-            <select value={form.colour} onChange={e=>setForm(f=>({...f,colour:e.target.value}))} style={{ ...inp,cursor:"pointer" }}>
-              {COLOURS.map(c=><option key={c}>{c}</option>)}
-            </select>
-          </div>
-        </div>
-
-        {/* Price */}
-        <div style={{ marginBottom:16 }}>
-          <label style={lbl}>Price (₹) *</label>
-          <input value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/[^0-9₹,. ]/g,"").slice(0,20)}))} placeholder="₹12,500" style={inp}/>
-        </div>
-
-        {/* Frame Finish */}
-        <div style={{ marginBottom:18 }}>
+        <div style={{marginBottom:16}}><label style={lbl}>Price (₹) *</label><input value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/[^0-9₹,. ]/g,"").slice(0,20)}))} placeholder="₹12,500" style={inp}/></div>
+        <div style={{marginBottom:18}}>
           <label style={lbl}>Frame Finish</label>
-          <div style={{ display:"flex",flexWrap:"wrap",gap:8 }}>
-            {FINISHES.map(f=>(
-              <button key={f} onClick={()=>setForm(fm=>({...fm,frameFinish:f}))} style={{ padding:"7px 14px",borderRadius:50,border:`1px solid ${form.frameFinish===f?C.accent:C.border}`,cursor:"pointer",background:form.frameFinish===f?C.accentDim:"transparent",color:form.frameFinish===f?C.accent:C.textSec,fontSize:12,fontWeight:600,transition:"all .15s" }}>
-                {f}
-              </button>
-            ))}
+          <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+            {FINISHES.map(f=><button key={f} onClick={()=>setForm(fm=>({...fm,framefinish:f}))} style={{padding:"7px 14px",borderRadius:50,border:`1px solid ${form.framefinish===f?C.accent:C.border}`,cursor:"pointer",background:form.framefinish===f?C.accentDim:"transparent",color:form.framefinish===f?C.accent:C.textSec,fontSize:12,fontWeight:600,transition:"all .15s"}}>{f}</button>)}
           </div>
         </div>
-
-        {/* Category + Stock */}
-        <div style={{ display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16 }}>
-          <div>
-            <label style={lbl}>Category</label>
-            <select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} style={{ ...inp,cursor:"pointer" }}>
-              {CATEGORIES.map(c=><option key={c}>{c}</option>)}
-            </select>
-          </div>
-          <div>
-            <label style={lbl}>Stock</label>
-            <select value={form.stock} onChange={e=>setForm(f=>({...f,stock:e.target.value}))} style={{ ...inp,cursor:"pointer" }}>
-              {STOCK_OPTS.map(s=><option key={s}>{s}</option>)}
-            </select>
-          </div>
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
+          <div><label style={lbl}>Category</label><select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} style={{...inp,cursor:"pointer"}}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></div>
+          <div><label style={lbl}>Stock</label><select value={form.stock} onChange={e=>setForm(f=>({...f,stock:e.target.value}))} style={{...inp,cursor:"pointer"}}>{STOCK_OPTS.map(s=><option key={s}>{s}</option>)}</select></div>
         </div>
-
-        {/* SKU */}
-        <div style={{ marginBottom:16 }}>
-          <label style={lbl}>SKU Code</label>
-          <input value={form.sku||""} onChange={e=>setForm(f=>({...f,sku:e.target.value.slice(0,40)}))} placeholder="SLV-LED-001" style={inp}/>
-        </div>
-
-        {/* Features (AI input) */}
-        <div style={{ marginBottom:16 }}>
-          <label style={lbl}>Key Features <span style={{ color:C.textMuted,fontWeight:400 }}>(helps AI write better)</span></label>
-          <input value={form.features||""} onChange={e=>setForm(f=>({...f,features:e.target.value.slice(0,200)}))} placeholder="Anti-fog, touch dimmer, adjustable colour temp…" style={inp}/>
-        </div>
-
-        {/* AI card */}
-        <div style={{ background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:16,padding:16,marginBottom:16 }}>
-          <div style={{ display:"flex",alignItems:"center",gap:8,marginBottom:6 }}>
-            <Ic n="ai" s={17} c={C.accent}/>
-            <span style={{ fontWeight:700,color:C.text,fontSize:14 }}>AI Description Writer</span>
-          </div>
-          <div style={{ fontSize:12,color:C.textSec,marginBottom:12,lineHeight:1.6 }}>Considers name, size, colour, frame finish & features to craft a compelling description.</div>
-          {aiErr&&<div style={{ fontSize:12,color:C.danger,marginBottom:8 }}>{aiErr}</div>}
-          <button onClick={genDesc} disabled={aiLoad||!form.name} style={{ width:"100%",padding:"12px",background:(!form.name||aiLoad)?C.border:C.accent,border:"none",borderRadius:12,cursor:(!form.name||aiLoad)?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8,transition:"background .2s" }}>
+        <div style={{marginBottom:16}}><label style={lbl}>SKU Code</label><input value={form.sku||""} onChange={e=>setForm(f=>({...f,sku:e.target.value.slice(0,40)}))} placeholder="SLV-LED-001" style={inp}/></div>
+        <div style={{marginBottom:16}}><label style={lbl}>Key Features <span style={{color:C.textMuted,fontWeight:400}}>(helps AI)</span></label><input value={form.features||""} onChange={e=>setForm(f=>({...f,features:e.target.value.slice(0,200)}))} placeholder="Anti-fog, touch dimmer, adjustable colour temp…" style={inp}/></div>
+        <div style={{background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:16,padding:16,marginBottom:16}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><Ic n="ai" s={17} c={C.accent}/><span style={{fontWeight:700,color:C.text,fontSize:14}}>AI Description Writer</span></div>
+          <div style={{fontSize:12,color:C.textSec,marginBottom:12,lineHeight:1.6}}>Uses name, size, colour, frame finish & features to write a description.</div>
+          {aiErr&&<div style={{fontSize:12,color:C.danger,marginBottom:8}}>{aiErr}</div>}
+          <button onClick={genDesc} disabled={aiLoad||!form.name} style={{width:"100%",padding:"12px",background:(!form.name||aiLoad)?C.border:C.accent,border:"none",borderRadius:12,cursor:(!form.name||aiLoad)?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8,transition:"background .2s"}}>
             {aiLoad?<><Spinner size={16}/> Generating…</>:"Generate AI Description"}
           </button>
         </div>
-
-        {/* Description — optional */}
-        <div style={{ marginBottom:16 }}>
-          <label style={lbl}>Description <span style={{ color:C.textMuted,fontWeight:400 }}>(optional — leave blank or use AI)</span></label>
-          <textarea value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="Leave blank or generate with AI above…" rows={4} style={{ ...inp,resize:"vertical",lineHeight:1.6 }}/>
-        </div>
-
-        {/* Tags */}
-        <div style={{ marginBottom:16 }}>
-          <label style={lbl}>Tags <span style={{ color:C.textMuted,fontWeight:400 }}>(optional, comma-separated)</span></label>
-          <input value={form.tags} onChange={e=>setForm(f=>({...f,tags:e.target.value.replace(/[<>"]/g,"").slice(0,200)}))} placeholder="Best Seller, LED, New" style={inp}/>
-        </div>
+        <div style={{marginBottom:16}}><label style={lbl}>Description <span style={{color:C.textMuted,fontWeight:400}}>(optional)</span></label><textarea value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="Leave blank or generate with AI…" rows={4} style={{...inp,resize:"vertical",lineHeight:1.6}}/></div>
+        <div style={{marginBottom:16}}><label style={lbl}>Tags <span style={{color:C.textMuted,fontWeight:400}}>(optional, comma-separated)</span></label><input value={form.tags} onChange={e=>setForm(f=>({...f,tags:e.target.value.replace(/[<>"]/g,"").slice(0,200)}))} placeholder="Best Seller, LED, New" style={inp}/></div>
       </div>
-
-      <div style={{ position:"fixed",bottom:0,left:0,right:0,padding:"14px 16px",background:C.surface,borderTop:`1px solid ${C.border}` }}>
-        <button onClick={()=>onSave(form)} disabled={saving||!form.name.trim()} style={{ width:"100%",padding:"15px",background:(saving||!form.name.trim())?C.textMuted:C.accent,border:"none",borderRadius:16,cursor:(saving||!form.name.trim())?"not-allowed":"pointer",color:"#fff",fontSize:16,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8,transition:"background .2s" }}>
+      <div style={{position:"fixed",bottom:0,left:0,right:0,padding:"14px 16px",background:C.surface,borderTop:`1px solid ${C.border}`}}>
+        <button onClick={()=>onSave(form)} disabled={saving||!form.name.trim()} style={{width:"100%",padding:"15px",background:(saving||!form.name.trim())?C.textMuted:C.accent,border:"none",borderRadius:16,cursor:(saving||!form.name.trim())?"not-allowed":"pointer",color:"#fff",fontSize:16,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8,transition:"background .2s"}}>
           {saving?<><Spinner size={18}/> Saving…</>:"Save Changes"}
         </button>
       </div>
@@ -558,148 +447,189 @@ function EditMirrorScreen({ product, onBack, onSave, saving }) {
 }
 
 // ── Inventory ─────────────────────────────────────────────────────────────────
-function InventoryScreen({ products, onAdd, onEdit, onDelete, onPreview, onShare }) {
-  const C = useT();
+function InventoryScreen({products,onAdd,onEdit,onDelete,onPreview,onShare}){
+  const C=useT();
   return (
-    <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden" }}>
-      <div style={{ background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",flexShrink:0 }}>
-        <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between" }}>
-          <span style={{ fontSize:20,fontWeight:700,color:C.text }}>Inventory</span>
-          <div style={{ display:"flex",gap:8 }}>
-            <button onClick={onPreview} style={{ padding:"8px 14px",background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:10,cursor:"pointer",color:C.accent,fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:6 }}>
-              <Ic n="eye" s={14} c={C.accent}/> Preview
-            </button>
-            <button onClick={onShare} style={{ padding:"8px 14px",background:C.card,border:`1px solid ${C.border}`,borderRadius:10,cursor:"pointer",color:C.textSec,fontSize:13,fontWeight:600 }}>Share</button>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",flexShrink:0}}>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+          <span style={{fontSize:20,fontWeight:700,color:C.text}}>Inventory</span>
+          <div style={{display:"flex",gap:8}}>
+            <button onClick={onPreview} style={{padding:"8px 14px",background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:10,cursor:"pointer",color:C.accent,fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:6}}><Ic n="eye" s={14} c={C.accent}/> Preview</button>
+            <button onClick={onShare} style={{padding:"8px 14px",background:C.card,border:`1px solid ${C.border}`,borderRadius:10,cursor:"pointer",color:C.textSec,fontSize:13,fontWeight:600,display:"flex",alignItems:"center",gap:6}}><Ic n="share" s={14} c={C.textSec}/> Share</button>
           </div>
         </div>
-        <div style={{ marginTop:6,fontSize:13,color:C.textMuted }}>{products.length} mirror{products.length!==1?"s":""} · {[...new Set(products.map(p=>p.category))].length} categories</div>
+        <div style={{marginTop:6,fontSize:13,color:C.textMuted}}>{products.length} mirror{products.length!==1?"s":""} · {[...new Set(products.map(p=>p.category))].length} categories</div>
       </div>
-      <div style={{ flex:1,overflowY:"auto",padding:"12px 16px",paddingBottom:80 }}>
-        {products.length===0 ? (
-          <div style={{ textAlign:"center",padding:"70px 20px" }}>
-            <div style={{ fontSize:52,marginBottom:14,opacity:.2 }}>🪞</div>
-            <div style={{ fontSize:18,fontWeight:700,color:C.textSec,marginBottom:8 }}>No mirrors yet</div>
-            <button onClick={onAdd} style={{ padding:"12px 28px",background:C.accent,border:"none",borderRadius:14,cursor:"pointer",color:"#fff",fontSize:15,fontWeight:700 }}>Add Mirror</button>
+      <div style={{flex:1,overflowY:"auto",padding:"12px 16px",paddingBottom:80}}>
+        {products.length===0?(
+          <div style={{textAlign:"center",padding:"70px 20px"}}>
+            <div style={{fontSize:52,marginBottom:14,opacity:.2}}>🪞</div>
+            <div style={{fontSize:18,fontWeight:700,color:C.textSec,marginBottom:8}}>No mirrors yet</div>
+            <button onClick={onAdd} style={{padding:"12px 28px",background:C.accent,border:"none",borderRadius:14,cursor:"pointer",color:"#fff",fontSize:15,fontWeight:700}}>Add Mirror</button>
           </div>
-        ) : (
-          <div style={{ display:"flex",flexDirection:"column",gap:10 }}>
+        ):(
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
             {products.map(p=>(
-              <div key={p.id} style={{ background:C.card,borderRadius:16,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,border:`1px solid ${C.border}`,boxShadow:C.shadow }}>
-                <LazyImg src={p.images?.[0]} alt={p.name} style={{ width:72,height:72,flexShrink:0 }} radius={10}/>
-                <div style={{ flex:1,minWidth:0 }}>
-                  <div style={{ fontSize:14,fontWeight:700,color:C.text,marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>{p.name}</div>
-                  <div style={{ fontSize:11,color:C.textMuted,marginBottom:4 }}>{[p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · ")}</div>
-                  <div style={{ display:"flex",alignItems:"center",gap:8 }}>
-                    <span style={{ fontSize:14,fontWeight:700,color:C.accent }}>{p.price||"—"}</span>
-                    <span style={{ fontSize:10,fontWeight:700,color:STOCK_C[p.stock]||C.textMuted,background:`${STOCK_C[p.stock]||C.textMuted}20`,padding:"2px 8px",borderRadius:20 }}>{p.stock}</span>
+              <div key={p.id} style={{background:C.card,borderRadius:16,padding:"12px 14px",display:"flex",alignItems:"center",gap:12,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+                <LazyImg src={p.images?.[0]} alt={p.name} style={{width:72,height:72,flexShrink:0}} radius={10}/>
+                <div style={{flex:1,minWidth:0}}>
+                  <div style={{fontSize:14,fontWeight:700,color:C.text,marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</div>
+                  <div style={{fontSize:11,color:C.textMuted,marginBottom:4}}>{[p.size,p.colour,getFinish(p)].filter(Boolean).join(" · ")}</div>
+                  <div style={{display:"flex",alignItems:"center",gap:8}}>
+                    <span style={{fontSize:14,fontWeight:700,color:C.accent}}>{fmtPrice(p.price)}</span>
+                    <span style={{fontSize:10,fontWeight:700,color:STOCK_C[p.stock]||C.textMuted,background:`${STOCK_C[p.stock]||C.textMuted}20`,padding:"2px 8px",borderRadius:20}}>{p.stock}</span>
                   </div>
                 </div>
-                <div style={{ display:"flex",flexDirection:"column",gap:6,flexShrink:0 }}>
-                  <button onClick={()=>onEdit(p)} style={{ width:36,height:36,borderRadius:10,background:C.accentDim,border:`1px solid ${C.accentMid}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>
-                    <Ic n="edit" s={15} c={C.accent}/>
-                  </button>
-                  <button onClick={()=>onDelete(p.id)} style={{ width:36,height:36,borderRadius:10,background:C.isDark?"#FF453A15":"#FF3B3012",border:`1px solid ${C.isDark?"#FF453A30":"#FF3B3025"}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center" }}>
-                    <Ic n="trash" s={15} c={C.danger}/>
-                  </button>
+                <div style={{display:"flex",flexDirection:"column",gap:6,flexShrink:0}}>
+                  <button onClick={()=>onEdit(p)} style={{width:36,height:36,borderRadius:10,background:C.accentDim,border:`1px solid ${C.accentMid}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="edit" s={15} c={C.accent}/></button>
+                  <button onClick={()=>onDelete(p.id)} style={{width:36,height:36,borderRadius:10,background:C.isDark?"#FF453A15":"#FF3B3012",border:`1px solid ${C.isDark?"#FF453A30":"#FF3B3025"}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n="trash" s={15} c={C.danger}/></button>
                 </div>
               </div>
             ))}
           </div>
         )}
       </div>
-      <button onClick={onAdd} style={{ position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90 }}>
-        <Ic n="plus" s={24} c="#fff"/>
-      </button>
+      <button onClick={onAdd} style={{position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90}}><Ic n="plus" s={24} c="#fff"/></button>
+    </div>
+  );
+}
+
+// ── Share Catalogue (public, no PIN) ──────────────────────────────────────────
+function ShareCatalogueView({products,company,tagline,logo}){
+  const [selCat,setSelCat]=useState("All");
+  const cats=["All",...new Set(products.map(p=>p.category))];
+  const shown=selCat==="All"?products:products.filter(p=>p.category===selCat);
+  const accent="#5B52E8";
+
+  return (
+    <div style={{minHeight:"100vh",background:"#F5F5F7",fontFamily:"Inter,system-ui,sans-serif"}}>
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}} *{box-sizing:border-box} ::-webkit-scrollbar{width:3px} ::-webkit-scrollbar-thumb{background:#ddd;border-radius:3px}`}</style>
+
+      {/* Hero header */}
+      <div style={{background:`linear-gradient(135deg, #5B52E8 0%, #8B5CF6 100%)`,padding:"48px 20px 40px",textAlign:"center",position:"relative",overflow:"hidden"}}>
+        <div style={{position:"absolute",inset:0,opacity:.05}}>
+          {[...Array(8)].map((_,i)=><div key={i} style={{position:"absolute",width:180,height:180,borderRadius:"50%",border:"1px solid #fff",left:`${i*14-10}%`,top:`${i%3*30-20}%`}}/>)}
+        </div>
+        {logo&&<img src={logo} alt="logo" style={{height:52,objectFit:"contain",marginBottom:16,borderRadius:8,position:"relative"}}/>}
+        <div style={{fontSize:"clamp(26px,6vw,44px)",fontWeight:800,color:"#fff",letterSpacing:-.5,position:"relative"}}>{company||"SLV Global"}</div>
+        <div style={{fontSize:15,color:"rgba(255,255,255,.75)",marginTop:6,position:"relative"}}>{tagline||"Premium Bathroom Mirrors"}</div>
+        <div style={{display:"inline-flex",alignItems:"center",gap:6,marginTop:16,background:"rgba(255,255,255,.15)",padding:"8px 18px",borderRadius:50,position:"relative"}}>
+          <span style={{fontSize:13,color:"#fff",fontWeight:600}}>{products.length} Premium Mirrors</span>
+        </div>
+      </div>
+
+      {/* Category filter tabs */}
+      <div style={{background:"#fff",borderBottom:"1px solid #E5E5EA",padding:"0 16px",display:"flex",gap:4,overflowX:"auto",position:"sticky",top:0,zIndex:10,boxShadow:"0 2px 12px rgba(0,0,0,.06)"}}>
+        {cats.map(cat=>(
+          <button key={cat} onClick={()=>setSelCat(cat)} style={{padding:"14px 16px",background:"transparent",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,color:selCat===cat?accent:"#6C6C70",borderBottom:`2px solid ${selCat===cat?accent:"transparent"}`,whiteSpace:"nowrap",transition:"all .2s",flexShrink:0}}>
+            {cat}{cat!=="All"&&<span style={{marginLeft:5,fontSize:11,color:selCat===cat?accent:"#AEAEB2"}}>({products.filter(p=>p.category===cat).length})</span>}
+          </button>
+        ))}
+      </div>
+
+      {/* Products grid */}
+      <div style={{padding:"20px 16px",maxWidth:900,margin:"0 auto"}}>
+        {shown.length===0?(
+          <div style={{textAlign:"center",padding:"60px 20px",color:"#6C6C70"}}>No products in this category</div>
+        ):(
+          <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:14}}>
+            {shown.map(p=>(
+              <div key={p.id} style={{background:"#fff",borderRadius:18,overflow:"hidden",boxShadow:"0 2px 12px rgba(0,0,0,.07)",border:"1px solid #E5E5EA",transition:"transform .2s,box-shadow .2s"}}
+                onMouseEnter={e=>{e.currentTarget.style.transform="translateY(-3px)";e.currentTarget.style.boxShadow="0 8px 28px rgba(0,0,0,.12)";}}
+                onMouseLeave={e=>{e.currentTarget.style.transform="none";e.currentTarget.style.boxShadow="0 2px 12px rgba(0,0,0,.07)";}}>
+                {/* Image */}
+                <div style={{position:"relative",aspectRatio:"1",background:"#F5F5F7",overflow:"hidden"}}>
+                  {p.images?.[0]?<img src={p.images[0]} alt={p.name} loading="lazy" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>:<div style={{width:"100%",height:"100%",display:"flex",alignItems:"center",justifyContent:"center",fontSize:36,opacity:.2}}>🪞</div>}
+                  {/* Stock badge */}
+                  <div style={{position:"absolute",top:8,left:8,background:STOCK_C[p.stock]||"#888",color:"#fff",fontSize:9,fontWeight:700,padding:"3px 8px",borderRadius:20}}>
+                    {p.stock||"In Stock"}
+                  </div>
+                  {/* Multiple images indicator */}
+                  {p.images?.length>1&&<div style={{position:"absolute",bottom:8,right:8,background:"rgba(0,0,0,.5)",color:"#fff",fontSize:10,fontWeight:600,padding:"3px 7px",borderRadius:12}}>+{p.images.length-1}</div>}
+                </div>
+                {/* Info */}
+                <div style={{padding:"12px 12px 14px"}}>
+                  <div style={{fontSize:13,fontWeight:700,color:"#1C1C1E",marginBottom:3,lineHeight:1.3}}>{p.name}</div>
+                  <div style={{fontSize:11,color:"#AEAEB2",marginBottom:8}}>{[p.size,p.colour].filter(Boolean).join(" · ")}</div>
+                  {getFinish(p)&&<div style={{fontSize:11,color:"#6C6C70",marginBottom:8,display:"flex",alignItems:"center",gap:4}}><span style={{width:8,height:8,borderRadius:"50%",background:accent,display:"inline-block",opacity:.7}}></span>{getFinish(p)}</div>}
+                  <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+                    <div style={{fontSize:16,fontWeight:800,color:accent}}>{fmtPrice(p.price)}</div>
+                    {p.sku&&<div style={{fontSize:10,color:"#AEAEB2"}}>#{p.sku}</div>}
+                  </div>
+                  {p.description&&<div style={{marginTop:8,fontSize:11,color:"#6C6C70",lineHeight:1.5,display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden"}}>{p.description}</div>}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <div style={{background:accent,padding:"28px 20px",textAlign:"center",marginTop:20}}>
+        <div style={{fontSize:18,fontWeight:800,color:"#fff",marginBottom:4}}>{company||"SLV Global"}</div>
+        <div style={{fontSize:13,color:"rgba(255,255,255,.7)"}}>{tagline||"Premium Bathroom Mirrors"}</div>
+      </div>
     </div>
   );
 }
 
 // ── Settings ──────────────────────────────────────────────────────────────────
-function SettingsScreen({ company, setCompany, tagline, setTagline, logo, onLogoUpload, logoRef, onSaveBrand, savingBrand, darkMode, setDarkMode }) {
-  const C = useT();
-  const inp = { width:"100%",padding:"12px 14px",borderRadius:12,border:`1px solid ${C.border}`,fontSize:14,outline:"none",background:C.card,color:C.text,boxSizing:"border-box",fontFamily:"inherit" };
-  const lbl = { fontSize:12,fontWeight:600,color:C.textSec,marginBottom:6,display:"block" };
-
+function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload,logoRef,onSaveBrand,savingBrand,darkMode,setDarkMode}){
+  const C=useT();
+  const inp={width:"100%",padding:"12px 14px",borderRadius:12,border:`1px solid ${C.border}`,fontSize:14,outline:"none",background:C.card,color:C.text,boxSizing:"border-box",fontFamily:"inherit"};
+  const lbl={fontSize:12,fontWeight:600,color:C.textSec,marginBottom:6,display:"block"};
   return (
-    <div style={{ flex:1,overflowY:"auto",paddingBottom:80 }}>
-      <div style={{ background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px" }}>
-        <span style={{ fontSize:20,fontWeight:700,color:C.text }}>Settings</span>
-      </div>
-      <div style={{ padding:"20px 16px",display:"flex",flexDirection:"column",gap:14 }}>
-
+    <div style={{flex:1,overflowY:"auto",paddingBottom:80}}>
+      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px"}}><span style={{fontSize:20,fontWeight:700,color:C.text}}>Settings</span></div>
+      <div style={{padding:"20px 16px",display:"flex",flexDirection:"column",gap:14}}>
         {/* Theme */}
-        <div style={{ background:C.card,borderRadius:16,padding:16,border:`1px solid ${C.border}`,boxShadow:C.shadow }}>
-          <div style={{ fontSize:15,fontWeight:700,color:C.text,marginBottom:14 }}>Appearance</div>
-          <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between" }}>
-            <div style={{ display:"flex",alignItems:"center",gap:10 }}>
-              <div style={{ width:36,height:36,borderRadius:10,background:C.accentDim,display:"flex",alignItems:"center",justifyContent:"center" }}>
-                <Ic n={darkMode?"moon":"sun"} s={18} c={C.accent}/>
-              </div>
-              <div>
-                <div style={{ fontSize:14,fontWeight:600,color:C.text }}>{darkMode?"Dark Mode":"Light Mode"}</div>
-                <div style={{ fontSize:12,color:C.textMuted }}>Tap to switch</div>
-              </div>
+        <div style={{background:C.card,borderRadius:16,padding:16,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+          <div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:14}}>Appearance</div>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+            <div style={{display:"flex",alignItems:"center",gap:10}}>
+              <div style={{width:36,height:36,borderRadius:10,background:C.accentDim,display:"flex",alignItems:"center",justifyContent:"center"}}><Ic n={darkMode?"moon":"sun"} s={18} c={C.accent}/></div>
+              <div><div style={{fontSize:14,fontWeight:600,color:C.text}}>{darkMode?"Dark Mode":"Light Mode"}</div><div style={{fontSize:12,color:C.textMuted}}>Tap to switch</div></div>
             </div>
-            <button onClick={()=>setDarkMode(d=>!d)} style={{ width:52,height:30,borderRadius:15,border:"none",cursor:"pointer",background:darkMode?C.accent:C.border,position:"relative",transition:"background .3s",flexShrink:0 }}>
-              <div style={{ width:22,height:22,borderRadius:"50%",background:"#fff",position:"absolute",top:4,left:darkMode?26:4,transition:"left .3s",boxShadow:"0 1px 4px rgba(0,0,0,.2)" }}/>
+            <button onClick={()=>setDarkMode(d=>!d)} style={{width:52,height:30,borderRadius:15,border:"none",cursor:"pointer",background:darkMode?C.accent:C.border,position:"relative",transition:"background .3s",flexShrink:0}}>
+              <div style={{width:22,height:22,borderRadius:"50%",background:"#fff",position:"absolute",top:4,left:darkMode?26:4,transition:"left .3s",boxShadow:"0 1px 4px rgba(0,0,0,.2)"}}/>
             </button>
           </div>
         </div>
-
         {/* Brand */}
-        <div style={{ background:C.card,borderRadius:16,padding:16,border:`1px solid ${C.border}`,boxShadow:C.shadow }}>
-          <div style={{ fontSize:15,fontWeight:700,color:C.text,marginBottom:14 }}>Brand Identity</div>
-          <div style={{ marginBottom:12 }}>
-            <label style={lbl}>Company Name</label>
-            <input value={company} onChange={e=>setCompany(e.target.value.slice(0,80))} placeholder="SLV Global" style={inp}/>
-          </div>
-          <div style={{ marginBottom:14 }}>
-            <label style={lbl}>Tagline</label>
-            <input value={tagline} onChange={e=>setTagline(e.target.value.slice(0,150))} placeholder="Premium Bathroom Mirrors" style={inp}/>
-          </div>
-          <div style={{ marginBottom:16 }}>
-            <label style={lbl}>Company Logo <span style={{ color:C.textMuted,fontWeight:400 }}>(PDF cover)</span></label>
-            <div style={{ display:"flex",alignItems:"center",gap:12 }}>
-              <div onClick={()=>logoRef.current.click()} style={{ width:90,height:50,background:C.bg,borderRadius:10,border:`1px dashed ${C.border}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0 }}>
-                {logo?<img src={logo} alt="logo" style={{ width:"100%",height:"100%",objectFit:"contain" }}/>:<span style={{ fontSize:11,color:C.textMuted,fontWeight:600 }}>Upload</span>}
+        <div style={{background:C.card,borderRadius:16,padding:16,border:`1px solid ${C.border}`,boxShadow:C.shadow}}>
+          <div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:14}}>Brand Identity</div>
+          <div style={{marginBottom:12}}><label style={lbl}>Company Name</label><input value={company} onChange={e=>setCompany(e.target.value.slice(0,80))} placeholder="SLV Global" style={inp}/></div>
+          <div style={{marginBottom:14}}><label style={lbl}>Tagline</label><input value={tagline} onChange={e=>setTagline(e.target.value.slice(0,150))} placeholder="Premium Bathroom Mirrors" style={inp}/></div>
+          <div style={{marginBottom:16}}>
+            <label style={lbl}>Company Logo <span style={{color:C.textMuted,fontWeight:400}}>(PDF cover)</span></label>
+            <div style={{display:"flex",alignItems:"center",gap:12}}>
+              <div onClick={()=>logoRef.current.click()} style={{width:90,height:50,background:C.bg,borderRadius:10,border:`1px dashed ${C.border}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",overflow:"hidden",flexShrink:0}}>
+                {logo?<img src={logo} alt="logo" style={{width:"100%",height:"100%",objectFit:"contain"}}/>:<span style={{fontSize:11,color:C.textMuted,fontWeight:600}}>Upload</span>}
               </div>
-              <input ref={logoRef} type="file" accept="image/*" onChange={onLogoUpload} style={{ display:"none" }}/>
-              <span style={{ fontSize:12,color:C.textMuted }}>PNG or SVG recommended.</span>
+              <input ref={logoRef} type="file" accept="image/*" onChange={onLogoUpload} style={{display:"none"}}/>
+              <span style={{fontSize:12,color:C.textMuted}}>PNG or SVG recommended.</span>
             </div>
           </div>
-          <button onClick={onSaveBrand} disabled={savingBrand} style={{ width:"100%",padding:"12px",background:savingBrand?C.border:C.accent,border:"none",borderRadius:12,cursor:savingBrand?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8 }}>
+          <button onClick={onSaveBrand} disabled={savingBrand} style={{width:"100%",padding:"12px",background:savingBrand?C.border:C.accent,border:"none",borderRadius:12,cursor:savingBrand?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
             {savingBrand?<><Spinner size={16}/> Saving…</>:"Save Brand Settings"}
           </button>
         </div>
-
-        <div style={{ background:C.card,borderRadius:16,padding:16,border:`1px solid ${C.border}` }}>
-          <div style={{ fontSize:14,fontWeight:700,color:C.text,marginBottom:6 }}>About SLV Global</div>
-          <div style={{ fontSize:13,color:C.textSec,lineHeight:1.7 }}>Premium bathroom mirror catalogue builder. Create, manage and export beautiful product catalogues with AI-powered descriptions.</div>
-          <div style={{ marginTop:10,padding:"10px 12px",background:C.bg,borderRadius:10,border:`1px solid ${C.border}` }}>
-            <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6 }}>
-              <span style={{ fontSize:11,color:C.textMuted,fontWeight:600 }}>DEPLOYED</span>
-              <span style={{ fontSize:11,color:C.textMuted,fontFamily:"monospace" }}>
-                {new Date(__BUILD_TIME__).toLocaleString("en-IN",{ day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })}
-              </span>
+        {/* About */}
+        <div style={{background:C.card,borderRadius:16,padding:16,border:`1px solid ${C.border}`}}>
+          <div style={{fontSize:14,fontWeight:700,color:C.text,marginBottom:6}}>About SLV Global</div>
+          <div style={{fontSize:13,color:C.textSec,lineHeight:1.7}}>Premium bathroom mirror catalogue builder with AI descriptions and PDF export.</div>
+          <div style={{marginTop:10,padding:"10px 12px",background:C.bg,borderRadius:10,border:`1px solid ${C.border}`}}>
+            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
+              <span style={{fontSize:11,color:C.textMuted,fontWeight:600}}>DEPLOYED</span>
+              <span style={{fontSize:11,color:C.textMuted,fontFamily:"monospace"}}>{new Date(__BUILD_TIME__).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</span>
             </div>
-            <div style={{ fontSize:11,color:C.textMuted,marginBottom:10 }}>
-              If the app feels outdated, clear the cache to get the latest version.
-            </div>
-            <button onClick={async()=>{
-              if("serviceWorker" in navigator){
-                const regs = await navigator.serviceWorker.getRegistrations();
-                for(const r of regs) await r.unregister();
-              }
-              if("caches" in window){
-                const keys = await caches.keys();
-                await Promise.all(keys.map(k=>caches.delete(k)));
-              }
-              window.location.reload(true);
-            }} style={{ width:"100%",padding:"10px",background:"#FF3B3015",border:"1px solid #FF3B3030",borderRadius:10,cursor:"pointer",color:C.danger,fontSize:13,fontWeight:700 }}>
+            <div style={{fontSize:11,color:C.textMuted,marginBottom:10}}>If the app feels outdated, clear cache to get the latest version.</div>
+            <button onClick={async()=>{ if("serviceWorker" in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); for(const r of regs) await r.unregister(); } if("caches" in window){ const keys=await caches.keys(); await Promise.all(keys.map(k=>caches.delete(k))); } window.location.reload(true); }} style={{width:"100%",padding:"10px",background:"#FF3B3015",border:"1px solid #FF3B3030",borderRadius:10,cursor:"pointer",color:C.danger,fontSize:13,fontWeight:700}}>
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{ marginTop:8,fontSize:11,color:C.textMuted }}>Version 1.0.2 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.3 · © 2025 SLV Global</div>
         </div>
       </div>
     </div>
@@ -707,50 +637,51 @@ function SettingsScreen({ company, setCompany, tagline, setTagline, logo, onLogo
 }
 
 // ── Preview & Export ──────────────────────────────────────────────────────────
-function PreviewScreen({ products, company, tagline, logo, onBack }) {
-  const C = useT();
-  const [tpl, setTpl] = useState("classic");
-  const [pgSz, setPgSz] = useState("a4");
-  const [exporting, setExporting] = useState(false);
-
+function PreviewScreen({products,company,tagline,logo,onBack}){
+  const C=useT(); const [pgSz,setPgSz]=useState("a4"); const [exporting,setExporting]=useState(false);
   return (
-    <div style={{ flex:1,display:"flex",flexDirection:"column",overflow:"hidden" }}>
-      <div style={{ background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",display:"flex",alignItems:"center",gap:12,flexShrink:0 }}>
-        <button onClick={onBack} style={{ background:"transparent",border:"none",cursor:"pointer",display:"flex" }}><Ic n="back" s={22} c={C.text}/></button>
-        <span style={{ fontSize:18,fontWeight:700,color:C.text }}>Preview & Export PDF</span>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",display:"flex",alignItems:"center",gap:12,flexShrink:0}}>
+        <button onClick={onBack} style={{background:"transparent",border:"none",cursor:"pointer",display:"flex"}}><Ic n="back" s={22} c={C.text}/></button>
+        <span style={{fontSize:18,fontWeight:700,color:C.text}}>Export PDF Catalogue</span>
       </div>
-      <div style={{ flex:1,overflowY:"auto",padding:"20px 16px",paddingBottom:100 }}>
-        <div style={{ marginBottom:20 }}>
-          <div style={{ fontSize:14,fontWeight:600,color:C.textSec,marginBottom:10 }}>Template</div>
-          <div style={{ display:"flex",flexDirection:"column",gap:8 }}>
-            {PDF_TPLS.map(t=>(
-              <button key={t.id} onClick={()=>setTpl(t.id)} style={{ padding:"14px 16px",background:tpl===t.id?C.accentDim:C.card,border:`1px solid ${tpl===t.id?C.accent:C.border}`,borderRadius:14,cursor:"pointer",display:"flex",alignItems:"center",gap:12,textAlign:"left",boxShadow:C.shadow }}>
-                <div style={{ width:20,height:20,borderRadius:"50%",border:`2px solid ${tpl===t.id?C.accent:C.border}`,background:tpl===t.id?C.accent:"transparent",flexShrink:0 }}/>
-                <div>
-                  <div style={{ fontSize:14,fontWeight:600,color:C.text }}>{t.label}</div>
-                  <div style={{ fontSize:12,color:C.textSec,marginTop:2 }}>{t.desc}</div>
-                </div>
-              </button>
+      <div style={{flex:1,overflowY:"auto",padding:"20px 16px",paddingBottom:100}}>
+        {/* Preview card */}
+        <div style={{background:`linear-gradient(135deg,${C.accent},#8B5CF6)`,borderRadius:20,padding:"28px 24px",marginBottom:20,color:"#fff"}}>
+          <div style={{fontSize:11,fontWeight:700,opacity:.7,letterSpacing:1,marginBottom:8}}>PREMIUM TEMPLATE</div>
+          <div style={{fontSize:20,fontWeight:800,marginBottom:4}}>{company||"SLV Global"}</div>
+          <div style={{fontSize:13,opacity:.75,marginBottom:16}}>{tagline||"Premium Bathroom Mirrors"}</div>
+          <div style={{display:"flex",gap:10}}>
+            {[{l:"Products",v:products.length},{l:"Categories",v:[...new Set(products.map(p=>p.category))].length},{l:"Format",v:pgSz.toUpperCase()}].map(s=>(
+              <div key={s.l} style={{flex:1,background:"rgba(255,255,255,.15)",borderRadius:10,padding:"8px 10px",textAlign:"center"}}>
+                <div style={{fontSize:18,fontWeight:800}}>{s.v}</div>
+                <div style={{fontSize:10,opacity:.7,marginTop:2}}>{s.l}</div>
+              </div>
             ))}
           </div>
         </div>
-        <div style={{ marginBottom:20 }}>
-          <div style={{ fontSize:14,fontWeight:600,color:C.textSec,marginBottom:10 }}>Page Size</div>
-          <div style={{ display:"flex",gap:10 }}>
-            {["a4","letter"].map(s=>(
-              <button key={s} onClick={()=>setPgSz(s)} style={{ flex:1,padding:"12px",background:pgSz===s?C.accentDim:C.card,border:`1px solid ${pgSz===s?C.accent:C.border}`,borderRadius:12,cursor:"pointer",color:pgSz===s?C.accent:C.textSec,fontWeight:600,fontSize:14 }}>{s.toUpperCase()}</button>
-            ))}
+        <div style={{background:C.card,borderRadius:14,padding:16,border:`1px solid ${C.border}`,marginBottom:16}}>
+          <div style={{fontSize:13,fontWeight:600,color:C.textSec,marginBottom:10}}>What\'s included</div>
+          {["Cover page with your logo & branding","Category divider pages","2 products per page — large image + full specs","Price in ₹, stock status, SKU, description","Professional footer on every page"].map((f,i)=>(
+            <div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"7px 0",borderBottom:i<4?`1px solid ${C.border}`:"none"}}>
+              <div style={{width:20,height:20,borderRadius:"50%",background:C.accentDim,border:`1px solid ${C.accentMid}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
+              </div>
+              <span style={{fontSize:13,color:C.textSec}}>{f}</span>
+            </div>
+          ))}
+        </div>
+        <div style={{marginBottom:16}}>
+          <div style={{fontSize:13,fontWeight:600,color:C.textSec,marginBottom:10}}>Page Size</div>
+          <div style={{display:"flex",gap:10}}>
+            {["a4","letter"].map(s=><button key={s} onClick={()=>setPgSz(s)} style={{flex:1,padding:"12px",background:pgSz===s?C.accentDim:C.card,border:`1px solid ${pgSz===s?C.accent:C.border}`,borderRadius:12,cursor:"pointer",color:pgSz===s?C.accent:C.textSec,fontWeight:600,fontSize:14}}>{s.toUpperCase()}</button>)}
           </div>
         </div>
-        <div style={{ background:C.card,borderRadius:14,padding:"14px 16px",border:`1px solid ${C.border}` }}>
-          <div style={{ fontSize:13,color:C.textSec }}>{products.length} products · {[...new Set(products.map(p=>p.category))].length} categories</div>
-          <div style={{ fontSize:13,color:C.textSec,marginTop:4 }}>{company||"SLV Global"}</div>
-        </div>
       </div>
-      <div style={{ position:"fixed",bottom:0,left:0,right:0,padding:"14px 16px",background:C.surface,borderTop:`1px solid ${C.border}`,display:"flex",gap:10 }}>
-        <button onClick={onBack} style={{ flex:1,padding:"14px",background:C.card,border:`1px solid ${C.border}`,borderRadius:14,cursor:"pointer",color:C.text,fontSize:14,fontWeight:600 }}>Cancel</button>
-        <button onClick={async()=>{ setExporting(true); await generatePDF({ products,company,tagline,template:tpl,pageSize:pgSz,logo }); setExporting(false); }} disabled={exporting||!products.length} style={{ flex:2,padding:"14px",background:(exporting||!products.length)?C.border:C.accent,border:"none",borderRadius:14,cursor:(exporting||!products.length)?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8 }}>
-          {exporting?<><Spinner size={16}/> Exporting…</>:<><Ic n="pdf" s={16} c="#fff"/> Export PDF</>}
+      <div style={{position:"fixed",bottom:0,left:0,right:0,padding:"14px 16px",background:C.surface,borderTop:`1px solid ${C.border}`,display:"flex",gap:10}}>
+        <button onClick={onBack} style={{flex:1,padding:"14px",background:C.card,border:`1px solid ${C.border}`,borderRadius:14,cursor:"pointer",color:C.text,fontSize:14,fontWeight:600}}>Cancel</button>
+        <button onClick={async()=>{ setExporting(true); await generatePDF({products,company,tagline,pageSize:pgSz,logo}); setExporting(false); }} disabled={exporting||!products.length} style={{flex:2,padding:"14px",background:(exporting||!products.length)?C.border:C.accent,border:"none",borderRadius:14,cursor:(exporting||!products.length)?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+          {exporting?<><Spinner size={16}/> Generating PDF…</>:<><Ic n="pdf" s={16} c="#fff"/> Export PDF</>}
         </button>
       </div>
     </div>
@@ -759,178 +690,109 @@ function PreviewScreen({ products, company, tagline, logo, onBack }) {
 
 // ── Root App ──────────────────────────────────────────────────────────────────
 export default function App() {
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode,setDarkMode]         = useState(false);
   const C = darkMode ? DARK : LIGHT;
 
-  const [screen, setScreen]           = useState("dashboard");
-  const [products, setProducts]       = useState([]);
-  const [loading, setLoading]         = useState(true);
-  const [editProduct, setEditProduct] = useState(null);
-  const [saving, setSaving]           = useState(false);
-  const [savingBrand, setSavingBrand] = useState(false);
-  const [company, setCompany]         = useState("SLV Global");
-  const [tagline, setTagline]         = useState("Premium Bathroom Mirrors");
-  const [logo, setLogo]               = useState(null);
+  const [unlocked,setUnlocked]         = useState(false);
+  const [screen,setScreen]             = useState("dashboard");
+  const [products,setProducts]         = useState([]);
+  const [loading,setLoading]           = useState(true);
+  const [editProduct,setEditProduct]   = useState(null);
+  const [saving,setSaving]             = useState(false);
+  const [savingBrand,setSavingBrand]   = useState(false);
+  const [company,setCompany]           = useState("SLV Global");
+  const [tagline,setTagline]           = useState("Premium Bathroom Mirrors");
+  const [logo,setLogo]                 = useState(null);
   const logoRef = useRef();
 
   const isShare = typeof window!=="undefined" && new URLSearchParams(window.location.search).get("share")==="1";
 
-  // Persist dark mode
   useEffect(()=>{ const s=localStorage.getItem("slv_dark"); if(s==="1") setDarkMode(true); },[]);
   useEffect(()=>{ localStorage.setItem("slv_dark",darkMode?"1":"0"); },[darkMode]);
+  // Keep session alive for 8 hours
+  useEffect(()=>{ if(unlocked) localStorage.setItem("slv_unlocked",Date.now().toString()); },[unlocked]);
+  useEffect(()=>{ const t=localStorage.getItem("slv_unlocked"); if(t&&Date.now()-parseInt(t)<8*60*60*1000) setUnlocked(true); },[]);
 
-  // Load data
   useEffect(()=>{
     (async()=>{
-      console.log("🔄 Loading data...");
-      console.log("🔑 Supabase URL:", import.meta.env.VITE_SUPABASE_URL || "MISSING");
-      console.log("🔑 Anon key:", import.meta.env.VITE_SUPABASE_ANON_KEY ? "SET" : "MISSING");
-
-      const [prodsRes, settingsRes] = await Promise.all([
+      console.log("Loading data..."); console.log("Supabase URL:",import.meta.env.VITE_SUPABASE_URL||"MISSING"); console.log("Anon key:",import.meta.env.VITE_SUPABASE_ANON_KEY?"SET":"MISSING");
+      const [prodsRes,settingsRes]=await Promise.all([
         db.from("products").select("*").order("sort_order",{ascending:true}).order("created_at",{ascending:true}),
         db.from("settings").select("*").eq("key","brand").single()
       ]);
-
-      if (prodsRes.error)  console.error("PRODUCTS LOAD FAILED:", prodsRes.error.message, prodsRes.error);
-      else                 console.log("PRODUCTS LOADED:", prodsRes.data?.length, "rows", prodsRes.data);
-
-      if (settingsRes.error && settingsRes.error.code !== "PGRST116") console.warn("SETTINGS LOAD FAILED:", settingsRes.error.message, settingsRes.error);
-      else console.log("SETTINGS LOADED:", settingsRes.data);
-
-      if (prodsRes.data) setProducts(prodsRes.data);
-      if (settingsRes.data?.value) { const v=settingsRes.data.value; setCompany(v.company||"SLV Global"); setTagline(v.tagline||"Premium Bathroom Mirrors"); setLogo(v.logo||null); }
+      if(prodsRes.error) console.error("PRODUCTS LOAD FAILED:",prodsRes.error.message,prodsRes.error);
+      else console.log("PRODUCTS LOADED:",prodsRes.data?.length,"rows",prodsRes.data);
+      if(settingsRes.error&&settingsRes.error.code!=="PGRST116") console.warn("SETTINGS LOAD FAILED:",settingsRes.error.message,settingsRes.error);
+      if(prodsRes.data) setProducts(prodsRes.data);
+      if(settingsRes.data?.value){ const v=settingsRes.data.value; setCompany(v.company||"SLV Global"); setTagline(v.tagline||"Premium Bathroom Mirrors"); setLogo(v.logo||null); }
       setLoading(false);
     })();
   },[]);
 
-  const handleLogoUpload = e => {
-    const file=e.target.files[0]; if(!file) return;
-    const r=new FileReader();
-    r.onload=ev=>{ const i=new Image(); i.onload=()=>{ const sc=Math.min(1,400/i.width),c=document.createElement("canvas"); c.width=Math.round(i.width*sc); c.height=Math.round(i.height*sc); c.getContext("2d").drawImage(i,0,0,c.width,c.height); setLogo(c.toDataURL("image/png",0.85)); }; i.src=ev.target.result; };
-    r.readAsDataURL(file);
-  };
+  const handleLogoUpload=e=>{ const file=e.target.files[0]; if(!file)return; const r=new FileReader(); r.onload=ev=>{ const i=new Image(); i.onload=()=>{ const sc=Math.min(1,400/i.width),c=document.createElement("canvas"); c.width=Math.round(i.width*sc); c.height=Math.round(i.height*sc); c.getContext("2d").drawImage(i,0,0,c.width,c.height); setLogo(c.toDataURL("image/png",0.85)); }; i.src=ev.target.result; }; r.readAsDataURL(file); };
 
-  const handleSave = async form => {
-    if (!form.name?.trim()) return;
-    setSaving(true);
-    const p = {
-      name:        safeName(form.name),
-      category:    form.category||CATEGORIES[0],
-      size:        form.size||SIZE_OPTS[3],
-      colour:      form.colour||COLOURS[0],
-      price:       onlyNums(form.price),
-      description: safeText(form.description||""),
-      tags:        (form.tags||"").split(",").map(t=>safeTags(t)).filter(Boolean).slice(0,10),
-      images:      (form.images||[]).slice(0,3),
-      framefinish: form.frameFinish||FINISHES[0],
-      stock:       STOCK_OPTS.includes(form.stock)?form.stock:"In Stock",
-      sku:         safeShort(form.sku||""),
-      features:    safeShort(form.features||""),
-    };
-    console.log("💾 Saving product:", p.name, "| edit mode:", !!editProduct);
-    if (editProduct) {
-      const { data, error }=await db.from("products").update(p).eq("id",editProduct.id).select().single();
-      if (error) { console.error("UPDATE FAILED:", error.message, error); alert("Save failed: " + error.message); }
-      else { console.log("UPDATE OK:", data); if (data) setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x)); }
-    } else {
-      const { data, error }=await db.from("products").insert({...p,sort_order:products.length}).select().single();
-      if (error) { console.error("INSERT FAILED:", error.message, error); alert("Save failed: " + error.message); }
-      else { console.log("INSERT OK:", data); if (data) setProducts(ps=>[...ps,data]); }
-    }
+  const handleSave=async form=>{ if(!form.name?.trim())return; setSaving(true);
+    const p={ name:safeName(form.name), category:form.category||CATEGORIES[0], size:form.size||SIZE_OPTS[3], colour:form.colour||COLOURS[0], price:onlyNums(form.price), description:safeText(form.description||""), tags:(form.tags||"").split(",").map(t=>safeTags(t)).filter(Boolean).slice(0,10), images:(form.images||[]).slice(0,3), framefinish:form.framefinish||FINISHES[0], stock:STOCK_OPTS.includes(form.stock)?form.stock:"In Stock", sku:safeShort(form.sku||""), features:safeShort(form.features||"") };
+    console.log("Saving product:",p.name,"edit:",!!editProduct);
+    if(editProduct){ const {data,error}=await db.from("products").update(p).eq("id",editProduct.id).select().single(); if(error){console.error("UPDATE FAILED:",error.message,error);alert("Save failed: "+error.message);}else{console.log("UPDATE OK:",data);if(data)setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x));} }
+    else { const {data,error}=await db.from("products").insert({...p,sort_order:products.length}).select().single(); if(error){console.error("INSERT FAILED:",error.message,error);alert("Save failed: "+error.message);}else{console.log("INSERT OK:",data);if(data)setProducts(ps=>[...ps,data]);} }
     setSaving(false); setEditProduct(null); setScreen("inventory");
   };
 
-  const handleDelete = async id => {
-    if (!window.confirm("Delete this mirror?")) return;
-    console.log("🗑️ Deleting product id:", id);
-    const { error } = await db.from("products").delete().eq("id",id);
-    if (error) { console.error("DELETE FAILED:", error.message, error); alert("Delete failed: " + error.message); }
-    else { console.log("DELETE OK:", id); setProducts(ps=>ps.filter(p=>p.id!==id)); }
-  };
+  const handleDelete=async id=>{ if(!window.confirm("Delete this mirror?"))return; const {error}=await db.from("products").delete().eq("id",id); if(error){console.error("DELETE FAILED:",error.message);alert("Delete failed: "+error.message);}else setProducts(ps=>ps.filter(p=>p.id!==id)); };
 
-  const saveBrand = async () => {
-    setSavingBrand(true);
-    console.log("💾 Saving brand settings...");
-    const { error } = await db.from("settings").upsert({ key:"brand",value:{ company,tagline,logo } });
-    if (error) { console.error("BRAND SAVE FAILED:", error.message, error); alert("Save failed: " + error.message); }
-    else console.log("BRAND SAVE OK");
-    setSavingBrand(false);
-    if (!error) alert("Brand settings saved!");
-  };
+  const saveBrand=async()=>{ setSavingBrand(true); const {error}=await db.from("settings").upsert({key:"brand",value:{company,tagline,logo}}); if(error){console.error("BRAND SAVE FAILED:",error.message);alert("Save failed: "+error.message);}else alert("Brand settings saved!"); setSavingBrand(false); };
 
-  const openEdit = p => { setEditProduct(p); setScreen("edit-product"); };
-  const openAdd  = () => { setEditProduct(null); setScreen("add-product"); };
-  const noNav    = ["edit-product","add-product","preview"].includes(screen);
+  const openEdit=p=>{setEditProduct(p);setScreen("edit-product");};
+  const openAdd=()=>{setEditProduct(null);setScreen("add-product");};
+  const noNav=["edit-product","add-product","preview","share"].includes(screen);
 
-  // Share mode
-  if (isShare) {
-    return (
-      <ThemeCtx.Provider value={C}>
-        <div style={{ minHeight:"100vh",background:C.bg,fontFamily:"Inter,system-ui,sans-serif",color:C.text }}>
-          <style>{`@keyframes spin{to{transform:rotate(360deg)}}*{box-sizing:border-box}`}</style>
-          <div style={{ background:`linear-gradient(135deg,${C.accent},#8B5CF6)`,padding:"50px 20px",textAlign:"center" }}>
-            {logo&&<img src={logo} alt="logo" style={{ height:56,objectFit:"contain",marginBottom:14,borderRadius:8 }}/>}
-            <h1 style={{ fontSize:"clamp(24px,5vw,44px)",fontWeight:800,color:"#fff",margin:"0 0 8px" }}>{company}</h1>
-            <p style={{ color:"rgba(255,255,255,.8)",fontSize:14 }}>{tagline}</p>
-          </div>
-          {[...new Set(products.map(p=>p.category))].map(cat=>(
-            <div key={cat} style={{ padding:"24px 16px",maxWidth:900,margin:"0 auto" }}>
-              <h2 style={{ fontSize:18,fontWeight:700,color:C.accent,marginBottom:12 }}>{cat}</h2>
-              <div style={{ display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:10 }}>
-                {products.filter(p=>p.category===cat).map(p=>(
-                  <div key={p.id} style={{ background:C.card,borderRadius:12,overflow:"hidden",border:`1px solid ${C.border}` }}>
-                    <LazyImg src={p.images?.[0]} alt={p.name} style={{ width:"100%",aspectRatio:"1" }}/>
-                    <div style={{ padding:10 }}>
-                      <div style={{ fontSize:13,fontWeight:700,color:C.text,marginBottom:2 }}>{p.name}</div>
-                      <div style={{ fontSize:11,color:C.textMuted,marginBottom:4 }}>{[p.size,p.colour].filter(Boolean).join(" · ")}</div>
-                      <div style={{ fontSize:13,fontWeight:700,color:C.accent }}>{p.price||"—"}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
-          <div style={{ background:C.accent,color:"#fff",padding:"20px",textAlign:"center" }}>
-            <div style={{ fontSize:15,fontWeight:700 }}>{company}</div>
-            <div style={{ opacity:.8,fontSize:12,marginTop:2 }}>{tagline}</div>
-          </div>
-        </div>
-      </ThemeCtx.Provider>
-    );
-  }
+  // Public share view — no PIN needed
+  if(isShare) return <ShareCatalogueView products={products} company={company} tagline={tagline} logo={logo}/>;
+
+  // PIN gate
+  if(!unlocked) return (
+    <ThemeCtx.Provider value={C}>
+      <PinScreen onUnlock={()=>setUnlocked(true)}/>
+    </ThemeCtx.Provider>
+  );
 
   return (
     <ThemeCtx.Provider value={C}>
-      <div style={{ height:"100dvh",background:C.bg,fontFamily:"Inter,system-ui,sans-serif",color:C.text,display:"flex",flexDirection:"column",overflow:"hidden",transition:"background .25s,color .25s" }}>
-        <style>{`
-          @keyframes spin{to{transform:rotate(360deg)}}
-          *{box-sizing:border-box}
-          button,input,select,textarea{font-family:inherit}
-          input,textarea,select{color-scheme:${darkMode?"dark":"light"}}
-          ::-webkit-scrollbar{width:3px;height:3px}
-          ::-webkit-scrollbar-track{background:transparent}
-          ::-webkit-scrollbar-thumb{background:${C.border};border-radius:3px}
-          select option{background:${C.card};color:${C.text}}
-          button{-webkit-tap-highlight-color:transparent}
-        `}</style>
-
-        {loading ? (
-          <div style={{ flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16 }}>
-            <div style={{ fontSize:52 }}>🪞</div>
-            <Spinner size={36}/>
-            <div style={{ color:C.textSec,fontSize:15,fontWeight:500 }}>Loading SLV Global…</div>
+      <div style={{height:"100dvh",background:C.bg,fontFamily:"Inter,system-ui,sans-serif",color:C.text,display:"flex",flexDirection:"column",overflow:"hidden",transition:"background .25s,color .25s"}}>
+        <style>{`@keyframes spin{to{transform:rotate(360deg)}} @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}} *{box-sizing:border-box} button,input,select,textarea{font-family:inherit} input,textarea,select{color-scheme:${darkMode?"dark":"light"}} ::-webkit-scrollbar{width:3px;height:3px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:${C.border};border-radius:3px} select option{background:${C.card};color:${C.text}} button{-webkit-tap-highlight-color:transparent}`}</style>
+        {loading?(
+          <div style={{flex:1,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:16}}>
+            <div style={{fontSize:52}}>🪞</div><Spinner size={36}/>
+            <div style={{color:C.textSec,fontSize:15,fontWeight:500}}>Loading SLV Global…</div>
           </div>
-        ) : (
+        ):(
           <>
-            <div style={{ flex:1,overflow:"hidden",display:"flex",flexDirection:"column" }}>
-              {screen==="dashboard"    && <DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)}/>}
-              {screen==="catalogues"   && <CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd}/>}
-              {screen==="inventory"    && <InventoryScreen products={products} onAdd={openAdd} onEdit={openEdit} onDelete={handleDelete} onPreview={()=>setScreen("preview")} onShare={()=>{ navigator.clipboard?.writeText(window.location.origin+"?share=1"); alert("Share link copied!"); }}/>}
-              {screen==="settings"     && <SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode}/>}
-              {(screen==="edit-product"||screen==="add-product") && <EditMirrorScreen product={editProduct} onBack={()=>{ setEditProduct(null); setScreen("inventory"); }} onSave={handleSave} saving={saving}/>}
-              {screen==="preview"      && <PreviewScreen products={products} company={company} tagline={tagline} logo={logo} onBack={()=>setScreen("inventory")}/>}
+            <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
+              {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)}/>}
+              {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd}/>}
+              {screen==="inventory"   &&<InventoryScreen products={products} onAdd={openAdd} onEdit={openEdit} onDelete={handleDelete} onPreview={()=>setScreen("preview")} onShare={()=>setScreen("share")}/>}
+              {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode}/>}
+              {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("inventory");}} onSave={handleSave} saving={saving}/>}
+              {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} onBack={()=>setScreen("inventory")}/>}
+              {screen==="share"       &&(
+                <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+                  <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
+                    <div style={{display:"flex",alignItems:"center",gap:12}}>
+                      <button onClick={()=>setScreen("inventory")} style={{background:"transparent",border:"none",cursor:"pointer",display:"flex"}}><Ic n="back" s={22} c={C.text}/></button>
+                      <span style={{fontSize:18,fontWeight:700,color:C.text}}>Share Catalogue</span>
+                    </div>
+                    <button onClick={()=>{ const url=window.location.origin+"?share=1"; navigator.clipboard?.writeText(url).then(()=>alert("Link copied!\n\n"+url)); }} style={{padding:"8px 16px",background:C.accent,border:"none",borderRadius:10,cursor:"pointer",color:"#fff",fontSize:13,fontWeight:700,display:"flex",alignItems:"center",gap:6}}>
+                      <Ic n="share" s={14} c="#fff"/> Copy Link
+                    </button>
+                  </div>
+                  <div style={{flex:1,overflowY:"auto"}}>
+                    <ShareCatalogueView products={products} company={company} tagline={tagline} logo={logo}/>
+                  </div>
+                </div>
+              )}
             </div>
-            {!noNav && <BottomNav active={screen==="catalogues"?"catalogues":screen} onNav={s=>{ if(s==="catalogues") setScreen("catalogues"); else setScreen(s); }}/>}
+            {!noNav&&<BottomNav active={screen==="catalogues"?"catalogues":screen} onNav={s=>{ if(s==="catalogues")setScreen("catalogues"); else setScreen(s); }}/>}
           </>
         )}
       </div>
