@@ -255,7 +255,7 @@ function LazyImg({src,alt,style,radius=0}){
 // ── Bottom Nav ────────────────────────────────────────────────────────────────
 function BottomNav({active,onNav}){
   const C=useT();
-  const tabs=[{id:"dashboard",label:"DASHBOARD",icon:"dashboard"},{id:"catalogues",label:"CATALOGUES",icon:"catalogue"},{id:"inventory",label:"INVENTORY",icon:"inventory"},{id:"settings",label:"SETTINGS",icon:"settings"}];
+  const tabs=[{id:"dashboard",label:"DASHBOARD",icon:"dashboard"},{id:"catalogues",label:"CATALOGUES",icon:"catalogue"},{id:"preview",label:"PREVIEW",icon:"eye"},{id:"settings",label:"SETTINGS",icon:"settings"}];
   return (
     <div style={{position:"fixed",bottom:0,left:0,right:0,background:C.surface,borderTop:`1px solid ${C.border}`,display:"flex",zIndex:100,paddingBottom:"env(safe-area-inset-bottom)",boxShadow:C.shadow}}>
       {tabs.map(t=>(
@@ -307,10 +307,10 @@ function DashboardScreen({products,onNav}){
                   <div style={{fontSize:16,fontWeight:700,color:C.text,marginBottom:2}}>{cat.name}</div>
                   <div style={{fontSize:12,color:C.textMuted,marginBottom:12}}>{cat.count} Mirror{cat.count!==1?"s":""}</div>
                   <div style={{display:"flex",gap:8}}>
-                    <button onClick={()=>onNav("inventory")} style={{flex:1,padding:"10px 0",background:C.accent,border:"none",borderRadius:12,cursor:"pointer",color:"#fff",fontSize:13,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
+                    <button onClick={()=>onNav("catalogues")} style={{flex:1,padding:"10px 0",background:C.accent,border:"none",borderRadius:12,cursor:"pointer",color:"#fff",fontSize:13,fontWeight:600,display:"flex",alignItems:"center",justifyContent:"center",gap:6}}>
                       <Ic n="edit" s={14} c="#fff"/> Edit Catalogue
                     </button>
-                    <button onClick={()=>onNav("share")} style={{width:44,background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
+                    <button onClick={()=>onNav("preview")} style={{width:44,background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:12,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center"}}>
                       <Ic n="share" s={16} c={C.accent}/>
                     </button>
                   </div>
@@ -629,61 +629,99 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.3 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.4 · © 2025 SLV Global</div>
         </div>
       </div>
     </div>
   );
 }
 
-// ── Preview & Export ──────────────────────────────────────────────────────────
-function PreviewScreen({products,company,tagline,logo,onBack}){
-  const C=useT(); const [pgSz,setPgSz]=useState("a4"); const [exporting,setExporting]=useState(false);
+// ── Preview Screen — live catalogue view + action sheet ───────────────────────
+function PreviewScreen({products,company,tagline,logo,exporting,onExportPDF}){
+  const C=useT();
+  const [sheet,setSheet]=useState(null); // null | "pdf" | "share"
+  const [pgSz,setPgSz]=useState("a4");
+
+  const shareLink=async()=>{
+    const url=window.location.origin+"?share=1";
+    const shareData={ title:company||"SLV Global", text:(tagline||"Premium Bathroom Mirrors")+" — View our catalogue", url };
+    if(navigator.share&&navigator.canShare&&navigator.canShare(shareData)){
+      try{ await navigator.share(shareData); setSheet(null); return; }catch(e){ if(e.name==="AbortError"){ setSheet(null); return; } }
+    }
+    // Fallback: copy link
+    await navigator.clipboard?.writeText(url);
+    alert("Link copied!\n"+url);
+    setSheet(null);
+  };
+
+  const Row=({icon,label,sub,onClick,accent:ac})=>(
+    <button onClick={onClick} style={{width:"100%",display:"flex",alignItems:"center",gap:16,padding:"16px 0",background:"transparent",border:"none",cursor:"pointer",borderBottom:`1px solid ${C.border}`}}>
+      <div style={{width:48,height:48,borderRadius:14,background:ac?`${C.accent}18`:C.bg,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
+        <Ic n={icon} s={22} c={ac?C.accent:C.textSec}/>
+      </div>
+      <div style={{flex:1,textAlign:"left"}}>
+        <div style={{fontSize:16,fontWeight:600,color:ac?C.accent:C.text}}>{label}</div>
+        <div style={{fontSize:12,color:C.textMuted,marginTop:2}}>{sub}</div>
+      </div>
+      <Ic n="chevron" s={18} c={C.textMuted}/>
+    </button>
+  );
+
   return (
     <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
-      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",display:"flex",alignItems:"center",gap:12,flexShrink:0}}>
-        <button onClick={onBack} style={{background:"transparent",border:"none",cursor:"pointer",display:"flex"}}><Ic n="back" s={22} c={C.text}/></button>
-        <span style={{fontSize:18,fontWeight:700,color:C.text}}>Export PDF Catalogue</span>
-      </div>
-      <div style={{flex:1,overflowY:"auto",padding:"20px 16px",paddingBottom:100}}>
-        {/* Preview card */}
-        <div style={{background:`linear-gradient(135deg,${C.accent},#8B5CF6)`,borderRadius:20,padding:"28px 24px",marginBottom:20,color:"#fff"}}>
-          <div style={{fontSize:11,fontWeight:700,opacity:.7,letterSpacing:1,marginBottom:8}}>PREMIUM TEMPLATE</div>
-          <div style={{fontSize:20,fontWeight:800,marginBottom:4}}>{company||"SLV Global"}</div>
-          <div style={{fontSize:13,opacity:.75,marginBottom:16}}>{tagline||"Premium Bathroom Mirrors"}</div>
-          <div style={{display:"flex",gap:10}}>
-            {[{l:"Products",v:products.length},{l:"Categories",v:[...new Set(products.map(p=>p.category))].length},{l:"Format",v:pgSz.toUpperCase()}].map(s=>(
-              <div key={s.l} style={{flex:1,background:"rgba(255,255,255,.15)",borderRadius:10,padding:"8px 10px",textAlign:"center"}}>
-                <div style={{fontSize:18,fontWeight:800}}>{s.v}</div>
-                <div style={{fontSize:10,opacity:.7,marginTop:2}}>{s.l}</div>
-              </div>
-            ))}
-          </div>
+      {/* Header */}
+      <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"14px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
+        <div>
+          <div style={{fontSize:18,fontWeight:700,color:C.text}}>Catalogue Preview</div>
+          <div style={{fontSize:12,color:C.textMuted,marginTop:1}}>Exactly as customers see it</div>
         </div>
-        <div style={{background:C.card,borderRadius:14,padding:16,border:`1px solid ${C.border}`,marginBottom:16}}>
-          <div style={{fontSize:13,fontWeight:600,color:C.textSec,marginBottom:10}}>What\'s included</div>
-          {["Cover page with your logo & branding","Category divider pages","2 products per page — large image + full specs","Price in ₹, stock status, SKU, description","Professional footer on every page"].map((f,i)=>(
-            <div key={i} style={{display:"flex",alignItems:"center",gap:10,padding:"7px 0",borderBottom:i<4?`1px solid ${C.border}`:"none"}}>
-              <div style={{width:20,height:20,borderRadius:"50%",background:C.accentDim,border:`1px solid ${C.accentMid}`,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke={C.accent} strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
-              </div>
-              <span style={{fontSize:13,color:C.textSec}}>{f}</span>
-            </div>
-          ))}
-        </div>
-        <div style={{marginBottom:16}}>
-          <div style={{fontSize:13,fontWeight:600,color:C.textSec,marginBottom:10}}>Page Size</div>
-          <div style={{display:"flex",gap:10}}>
-            {["a4","letter"].map(s=><button key={s} onClick={()=>setPgSz(s)} style={{flex:1,padding:"12px",background:pgSz===s?C.accentDim:C.card,border:`1px solid ${pgSz===s?C.accent:C.border}`,borderRadius:12,cursor:"pointer",color:pgSz===s?C.accent:C.textSec,fontWeight:600,fontSize:14}}>{s.toUpperCase()}</button>)}
-          </div>
-        </div>
-      </div>
-      <div style={{position:"fixed",bottom:0,left:0,right:0,padding:"14px 16px",background:C.surface,borderTop:`1px solid ${C.border}`,display:"flex",gap:10}}>
-        <button onClick={onBack} style={{flex:1,padding:"14px",background:C.card,border:`1px solid ${C.border}`,borderRadius:14,cursor:"pointer",color:C.text,fontSize:14,fontWeight:600}}>Cancel</button>
-        <button onClick={async()=>{ setExporting(true); await generatePDF({products,company,tagline,pageSize:pgSz,logo}); setExporting(false); }} disabled={exporting||!products.length} style={{flex:2,padding:"14px",background:(exporting||!products.length)?C.border:C.accent,border:"none",borderRadius:14,cursor:(exporting||!products.length)?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
-          {exporting?<><Spinner size={16}/> Generating PDF…</>:<><Ic n="pdf" s={16} c="#fff"/> Export PDF</>}
+        <button onClick={()=>setSheet("main")} style={{display:"flex",alignItems:"center",gap:8,padding:"10px 18px",background:C.accent,border:"none",borderRadius:12,cursor:"pointer",color:"#fff",fontSize:14,fontWeight:700}}>
+          <Ic n="share" s={16} c="#fff"/> Share
         </button>
       </div>
+
+      {/* Live catalogue preview */}
+      <div style={{flex:1,overflowY:"auto",paddingBottom:80}}>
+        <ShareCatalogueView products={products} company={company} tagline={tagline} logo={logo}/>
+      </div>
+
+      {/* ── Main action sheet ── */}
+      {sheet==="main"&&(
+        <>
+          <div onClick={()=>setSheet(null)} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:200,backdropFilter:"blur(2px)"}}/>
+          <div style={{position:"fixed",bottom:0,left:0,right:0,background:C.surface,borderRadius:"24px 24px 0 0",padding:"8px 20px 40px",zIndex:201,boxShadow:"0 -8px 48px rgba(0,0,0,.22)"}}>
+            <div style={{width:40,height:4,borderRadius:2,background:C.border,margin:"12px auto 24px"}}/>
+            <div style={{fontSize:13,fontWeight:700,color:C.textMuted,letterSpacing:.8,marginBottom:4}}>SHARE CATALOGUE</div>
+            <Row icon="share" label="Share Link" sub="WhatsApp, Email, SMS & more" onClick={shareLink} accent/>
+            <Row icon="pdf" label="Download as PDF" sub="Saves to your device" onClick={()=>setSheet("pdf")} accent/>
+            <button onClick={()=>setSheet(null)} style={{width:"100%",padding:"15px",marginTop:12,background:C.bg,border:`1px solid ${C.border}`,borderRadius:14,cursor:"pointer",color:C.textSec,fontSize:15,fontWeight:600}}>Cancel</button>
+          </div>
+        </>
+      )}
+
+      {/* ── PDF options sheet ── */}
+      {sheet==="pdf"&&(
+        <>
+          <div onClick={()=>setSheet("main")} style={{position:"fixed",inset:0,background:"rgba(0,0,0,.45)",zIndex:200,backdropFilter:"blur(2px)"}}/>
+          <div style={{position:"fixed",bottom:0,left:0,right:0,background:C.surface,borderRadius:"24px 24px 0 0",padding:"8px 20px 40px",zIndex:201,boxShadow:"0 -8px 48px rgba(0,0,0,.22)"}}>
+            <div style={{width:40,height:4,borderRadius:2,background:C.border,margin:"12px auto 24px"}}/>
+            <div style={{fontSize:17,fontWeight:700,color:C.text,marginBottom:2}}>Download PDF</div>
+            <div style={{fontSize:13,color:C.textMuted,marginBottom:24}}>{products.length} products · {[...new Set(products.map(p=>p.category))].length} categories</div>
+            <div style={{fontSize:12,fontWeight:600,color:C.textSec,marginBottom:10}}>Page Size</div>
+            <div style={{display:"flex",gap:10,marginBottom:24}}>
+              {["a4","letter"].map(s=>(
+                <button key={s} onClick={()=>setPgSz(s)} style={{flex:1,padding:"13px",background:pgSz===s?C.accentDim:C.card,border:`2px solid ${pgSz===s?C.accent:C.border}`,borderRadius:14,cursor:"pointer",color:pgSz===s?C.accent:C.textSec,fontWeight:700,fontSize:15,transition:"all .2s"}}>
+                  {s.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            <button onClick={async()=>{ setSheet(null); await onExportPDF(pgSz); }} disabled={exporting||!products.length} style={{width:"100%",padding:"17px",background:(exporting||!products.length)?C.border:C.accent,border:"none",borderRadius:16,cursor:(exporting||!products.length)?"not-allowed":"pointer",color:"#fff",fontSize:16,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
+              {exporting?<><Spinner size={18}/> Generating…</>:<><Ic n="pdf" s={20} c="#fff"/> Download PDF</>}
+            </button>
+            <button onClick={()=>setSheet("main")} style={{width:"100%",padding:"14px",marginTop:10,background:"transparent",border:"none",cursor:"pointer",color:C.textMuted,fontSize:14,fontWeight:600}}>← Back</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -699,6 +737,7 @@ export default function App() {
   const [loading,setLoading]           = useState(true);
   const [editProduct,setEditProduct]   = useState(null);
   const [saving,setSaving]             = useState(false);
+  const [exporting,setExporting]       = useState(false);
   const [savingBrand,setSavingBrand]   = useState(false);
   const [company,setCompany]           = useState("SLV Global");
   const [tagline,setTagline]           = useState("Premium Bathroom Mirrors");
@@ -736,7 +775,7 @@ export default function App() {
     console.log("Saving product:",p.name,"edit:",!!editProduct);
     if(editProduct){ const {data,error}=await db.from("products").update(p).eq("id",editProduct.id).select().single(); if(error){console.error("UPDATE FAILED:",error.message,error);alert("Save failed: "+error.message);}else{console.log("UPDATE OK:",data);if(data)setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x));} }
     else { const {data,error}=await db.from("products").insert({...p,sort_order:products.length}).select().single(); if(error){console.error("INSERT FAILED:",error.message,error);alert("Save failed: "+error.message);}else{console.log("INSERT OK:",data);if(data)setProducts(ps=>[...ps,data]);} }
-    setSaving(false); setEditProduct(null); setScreen("inventory");
+    setSaving(false); setEditProduct(null); setScreen("catalogues");
   };
 
   const handleDelete=async id=>{ if(!window.confirm("Delete this mirror?"))return; const {error}=await db.from("products").delete().eq("id",id); if(error){console.error("DELETE FAILED:",error.message);alert("Delete failed: "+error.message);}else setProducts(ps=>ps.filter(p=>p.id!==id)); };
@@ -745,7 +784,7 @@ export default function App() {
 
   const openEdit=p=>{setEditProduct(p);setScreen("edit-product");};
   const openAdd=()=>{setEditProduct(null);setScreen("add-product");};
-  const noNav=["edit-product","add-product","preview","share"].includes(screen);
+  const noNav=["edit-product","add-product"].includes(screen);
 
   // Public share view — no PIN needed
   if(isShare) return <ShareCatalogueView products={products} company={company} tagline={tagline} logo={logo}/>;
@@ -771,28 +810,11 @@ export default function App() {
             <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
               {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)}/>}
               {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd}/>}
-              {screen==="inventory"   &&<InventoryScreen products={products} onAdd={openAdd} onEdit={openEdit} onDelete={handleDelete} onPreview={()=>setScreen("preview")} onShare={()=>setScreen("share")}/>}
+              {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} exporting={exporting} onExportPDF={async pgSz=>{ setExporting(true); await generatePDF({products,company,tagline,pageSize:pgSz,logo}); setExporting(false); }}/>}
               {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode}/>}
-              {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("inventory");}} onSave={handleSave} saving={saving}/>}
-              {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} onBack={()=>setScreen("inventory")}/>}
-              {screen==="share"       &&(
-                <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
-                  <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"16px 20px",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}>
-                    <div style={{display:"flex",alignItems:"center",gap:12}}>
-                      <button onClick={()=>setScreen("inventory")} style={{background:"transparent",border:"none",cursor:"pointer",display:"flex"}}><Ic n="back" s={22} c={C.text}/></button>
-                      <span style={{fontSize:18,fontWeight:700,color:C.text}}>Share Catalogue</span>
-                    </div>
-                    <button onClick={()=>{ const url=window.location.origin+"?share=1"; navigator.clipboard?.writeText(url).then(()=>alert("Link copied!\n\n"+url)); }} style={{padding:"8px 16px",background:C.accent,border:"none",borderRadius:10,cursor:"pointer",color:"#fff",fontSize:13,fontWeight:700,display:"flex",alignItems:"center",gap:6}}>
-                      <Ic n="share" s={14} c="#fff"/> Copy Link
-                    </button>
-                  </div>
-                  <div style={{flex:1,overflowY:"auto"}}>
-                    <ShareCatalogueView products={products} company={company} tagline={tagline} logo={logo}/>
-                  </div>
-                </div>
-              )}
+              {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("catalogues");}} onSave={handleSave} saving={saving}/>}
             </div>
-            {!noNav&&<BottomNav active={screen==="catalogues"?"catalogues":screen} onNav={s=>{ if(s==="catalogues")setScreen("catalogues"); else setScreen(s); }}/>}
+            {!noNav&&<BottomNav active={["dashboard","catalogues","preview","settings"].includes(screen)?screen:"dashboard"} onNav={s=>setScreen(s)}/>}
           </>
         )}
       </div>
