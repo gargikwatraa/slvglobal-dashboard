@@ -102,7 +102,7 @@ async function generatePDF({ products, company, tagline, template, pageSize, log
         doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text((p.category||"").toUpperCase(),x+4,y+IH+7);
         doc.setTextColor(15,15,15); doc.setFontSize(10); doc.text(p.name||"",x+4,y+IH+14,{maxWidth:cW-8});
         doc.setFont("helvetica","normal"); doc.setTextColor(100,100,100); doc.setFontSize(6.5);
-        doc.text([p.size,p.colour,p.frameFinish].filter(Boolean).join(" · "),x+4,y+IH+21,{maxWidth:cW-8});
+        doc.text([p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · "),x+4,y+IH+21,{maxWidth:cW-8});
         if(p.description) doc.text(p.description.slice(0,60)+(p.description.length>60?"…":""),x+4,y+IH+27,{maxWidth:cW-8});
         doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor(ar,ag,ab); doc.text(p.price||"",x+cW-4,y+CH-5,{align:"right"});
       }
@@ -122,7 +122,7 @@ async function generatePDF({ products, company, tagline, template, pageSize, log
       doc.setTextColor(10,10,10); doc.setFontSize(26); const nl=doc.splitTextToSize(p.name||"",W-28); nl.forEach((l,i)=>doc.text(l,14,y+i*10)); y+=nl.length*10+4;
       doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:.18})); doc.line(14,y,W-14,y); doc.setGState(new doc.GState({opacity:1})); y+=9;
       if(p.description){ doc.setFont("helvetica","normal"); doc.setTextColor(70,70,70); doc.setFontSize(10.5); const dl=doc.splitTextToSize(p.description,W-28); for(let i=0;i<Math.min(dl.length,5);i++) doc.text(dl[i],14,y+i*6.5); y+=Math.min(dl.length,5)*6.5+10; }
-      const boxes=[{l:"Size",v:p.size||"—"},{l:"Colour",v:p.colour||"—"},{l:"Frame",v:p.frameFinish||"—"},{l:"Price",v:p.price||"—"}];
+      const boxes=[{l:"Size",v:p.size||"—"},{l:"Colour",v:p.colour||"—"},{l:"Frame",v:(p.framefinish||p.frameFinish||"—")},{l:"Price",v:p.price||"—"}];
       if(y+26<H-20){ boxes.forEach((b,idx)=>{ const bx=14+idx*49; doc.setFillColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:.07})); doc.roundedRect(bx,y,44,24,5,5,"F"); doc.setGState(new doc.GState({opacity:1})); doc.setFont("helvetica","bold"); doc.setFontSize(6); doc.setTextColor(ar,ag,ab); doc.text(b.l.toUpperCase(),bx+22,y+8,{align:"center"}); doc.setFontSize(10); doc.setTextColor(15,15,15); doc.text(b.v,bx+22,y+18,{align:"center"}); }); }
       foot();
     }
@@ -163,7 +163,7 @@ async function generatePDF({ products, company, tagline, template, pageSize, log
           doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text((p.category||"").toUpperCase(),tx+4,y+10);
           doc.setTextColor(15,15,15); doc.setFontSize(14); const nl=doc.splitTextToSize(p.name||"",tw-6); nl.slice(0,2).forEach((l,i)=>doc.text(l,tx+4,y+20+i*9));
           doc.setFont("helvetica","normal"); doc.setTextColor(90,90,90); doc.setFontSize(8);
-          doc.text([p.size,p.colour,p.frameFinish].filter(Boolean).join(" · "),tx+4,y+40,{maxWidth:tw-6});
+          doc.text([p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · "),tx+4,y+40,{maxWidth:tw-6});
           if(p.description) doc.text(p.description.slice(0,80),tx+4,y+48,{maxWidth:tw-6});
           doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.setTextColor(ar,ag,ab); doc.text(p.price||"",tx+4,y+FH-6);
           pi++; y+=FH+14;
@@ -588,7 +588,7 @@ function InventoryScreen({ products, onAdd, onEdit, onDelete, onPreview, onShare
                 <LazyImg src={p.images?.[0]} alt={p.name} style={{ width:72,height:72,flexShrink:0 }} radius={10}/>
                 <div style={{ flex:1,minWidth:0 }}>
                   <div style={{ fontSize:14,fontWeight:700,color:C.text,marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>{p.name}</div>
-                  <div style={{ fontSize:11,color:C.textMuted,marginBottom:4 }}>{[p.size,p.colour,p.frameFinish].filter(Boolean).join(" · ")}</div>
+                  <div style={{ fontSize:11,color:C.textMuted,marginBottom:4 }}>{[p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · ")}</div>
                   <div style={{ display:"flex",alignItems:"center",gap:8 }}>
                     <span style={{ fontSize:14,fontWeight:700,color:C.accent }}>{p.price||"—"}</span>
                     <span style={{ fontSize:10,fontWeight:700,color:STOCK_C[p.stock]||C.textMuted,background:`${STOCK_C[p.stock]||C.textMuted}20`,padding:"2px 8px",borderRadius:20 }}>{p.stock}</span>
@@ -798,7 +798,7 @@ export default function App() {
       description: safeText(form.description||""),
       tags:        (form.tags||"").split(",").map(t=>safeTags(t)).filter(Boolean).slice(0,10),
       images:      (form.images||[]).slice(0,3),
-      frameFinish: form.frameFinish||FINISHES[0],
+      framefinish: form.frameFinish||FINISHES[0],
       stock:       STOCK_OPTS.includes(form.stock)?form.stock:"In Stock",
       sku:         safeShort(form.sku||""),
       features:    safeShort(form.features||""),
