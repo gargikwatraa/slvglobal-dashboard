@@ -10,30 +10,56 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icons/*.png'],
       manifest: {
         name: 'SLV Global Mirror Studio',
-        short_name: 'Mirror Studio',
-        description: 'Premium Bathroom Mirror Catalogue Builder by SLV Global',
-        theme_color: '#6C63FF',
-        background_color: '#0D0D1A',
+        short_name: 'SLV Global',
+        description: 'Premium Bathroom Mirror Catalogue Builder',
+        theme_color: '#FFFFFF',
+        background_color: '#F5F5F7',
         display: 'standalone',
         orientation: 'portrait',
         scope: '/',
         start_url: '/',
         icons: [
           { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-        ]
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+        ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Don't cache large image data URLs in SW — they're in Supabase
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
-            options: { cacheName: 'google-fonts-cache', expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 } }
-          }
-        ]
-      }
-    })
+            options: { cacheName: 'gfonts-cache', expiration: { maxEntries: 5, maxAgeSeconds: 60 * 60 * 24 * 365 } },
+          },
+          {
+            urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'gfonts-static', expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 } },
+          },
+        ],
+      },
+    }),
   ],
+  build: {
+    // Code splitting — jsPDF is large, load it only when PDF export is triggered
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'jspdf':    ['jspdf'],
+          'supabase': ['@supabase/supabase-js'],
+        },
+      },
+    },
+    // Minification
+    minify: 'esbuild',
+    target: 'es2020',
+    // Reduce chunk warning threshold
+    chunkSizeWarningLimit: 600,
+  },
+  // Faster dev HMR
+  server: {
+    hmr: true,
+  },
 })

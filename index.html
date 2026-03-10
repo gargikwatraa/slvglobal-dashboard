@@ -5,22 +5,27 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Mirror Studio" />
-    <meta name="theme-color" content="#0D0D1A" />
-    <meta name="description" content="SLV Global Premium Bathroom Mirror Catalogue Builder" />
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%236C63FF'/><text y='.9em' font-size='70' x='15'>🪞</text></svg>" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="SLV Global" />
+    <meta name="theme-color" content="#FFFFFF" />
+    <meta name="description" content="SLV Global — Premium Bathroom Mirror Catalogue Builder" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='20' fill='%235B52E8'/><text y='.9em' font-size='70' x='15'>🪞</text></svg>" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <title>Mirror Studio — SLV Global</title>
+    <title>SLV Global — Mirror Catalogue</title>
+    <!-- Preconnect for font speed -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <!-- Only load Inter — leaner than 2 fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <style>
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      html, body, #root { height: 100%; }
-      body { background: #0D0D1A; overflow: hidden; }
-      #root { overflow: hidden; height: 100dvh; }
+      /* Critical CSS — prevents FOUC */
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { height: 100%; background: #F5F5F7; }
+      body { overflow: hidden; -webkit-font-smoothing: antialiased; }
+      #root { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+      /* Prevent iOS bounce scroll on root */
+      body { overscroll-behavior: none; }
     </style>
   </head>
   <body>
