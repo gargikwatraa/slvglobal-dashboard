@@ -675,6 +675,30 @@ function SettingsScreen({ company, setCompany, tagline, setTagline, logo, onLogo
         <div style={{ background:C.card,borderRadius:16,padding:16,border:`1px solid ${C.border}` }}>
           <div style={{ fontSize:14,fontWeight:700,color:C.text,marginBottom:6 }}>About SLV Global</div>
           <div style={{ fontSize:13,color:C.textSec,lineHeight:1.7 }}>Premium bathroom mirror catalogue builder. Create, manage and export beautiful product catalogues with AI-powered descriptions.</div>
+          <div style={{ marginTop:10,padding:"10px 12px",background:C.bg,borderRadius:10,border:`1px solid ${C.border}` }}>
+            <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6 }}>
+              <span style={{ fontSize:11,color:C.textMuted,fontWeight:600 }}>DEPLOYED</span>
+              <span style={{ fontSize:11,color:C.textMuted,fontFamily:"monospace" }}>
+                {new Date(typeof __BUILD_TIME__ !== "undefined" ? __BUILD_TIME__ : 0).toLocaleString("en-IN",{ day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })}
+              </span>
+            </div>
+            <div style={{ fontSize:11,color:C.textMuted,marginBottom:10 }}>
+              If the app feels outdated, clear the cache to get the latest version.
+            </div>
+            <button onClick={async()=>{
+              if("serviceWorker" in navigator){
+                const regs = await navigator.serviceWorker.getRegistrations();
+                for(const r of regs) await r.unregister();
+              }
+              if("caches" in window){
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k=>caches.delete(k)));
+              }
+              window.location.reload(true);
+            }} style={{ width:"100%",padding:"10px",background:"#FF3B3015",border:"1px solid #FF3B3030",borderRadius:10,cursor:"pointer",color:C.danger,fontSize:13,fontWeight:700 }}>
+              Clear Cache &amp; Reload
+            </button>
+          </div>
           <div style={{ marginTop:8,fontSize:11,color:C.textMuted }}>Version 1.0.1 · © 2025 SLV Global</div>
         </div>
       </div>
