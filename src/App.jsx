@@ -44,86 +44,186 @@ async function generatePDF({ products, company, tagline, logo }) {
   const { default: jsPDF } = await import("jspdf");
   const W=210, H=297;
   const doc = new jsPDF({ orientation:"portrait", unit:"mm", format:"a4" });
-  const [ar,ag,ab]=hexRgb("#5B52E8");
-  const M=14;
-  const drawImg=(img,x,y,bw,bh)=>{ if(!img)return; const iw=img.naturalWidth||1,ih=img.naturalHeight||1,s=Math.min(bw/iw,bh/ih),dw=iw*s,dh=ih*s; try{doc.addImage(img,"JPEG",x+(bw-dw)/2,y+(bh-dh)/2,dw,dh);}catch(e){} };
-  const scRgb=s=>hexRgb(STOCK_C[s]||"#888");
+  const ACC="#1A1A2E";           // dark navy for text
+  const [ar,ag,ab]=hexRgb("#5B52E8"); // accent purple
+  const M=16;
 
-  // ── Compact header (not full page) ──
-  const HDRH=44;
-  doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,HDRH,"F");
-  // subtle stripes
-  doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.04}));
-  for(let i=0;i<W+30;i+=12) doc.rect(i,0,6,HDRH,"F");
+  // helpers
+  const rgb=h=>hexRgb(h);
+  const fillImg=(img,x,y,w,h)=>{
+    if(!img) return;
+    const iw=img.naturalWidth||1, ih=img.naturalHeight||1;
+    const s=Math.max(w/iw, h/ih);          // cover, not contain
+    const dw=iw*s, dh=ih*s;
+    const ox=x+(w-dw)/2, oy=y+(h-dh)/2;
+    try{ doc.addImage(img,"JPEG",ox,oy,dw,dh); }catch(e){}
+  };
+
+  // ── COVER PAGE ──────────────────────────────────────────────────────────────
+  // dark gradient background
+  doc.setFillColor(18,18,32); doc.rect(0,0,W,H,"F");
+  // accent strip top
+  doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,3,"F");
+  // decorative circles
+  doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:0.08}));
+  doc.circle(W-30,50,60,"S"); doc.circle(W-30,50,40,"S"); doc.circle(30,H-40,50,"S");
   doc.setGState(new doc.GState({opacity:1}));
-  // logo or title
-  if(logo){ const li=await loadImg(logo); if(li){ try{doc.addImage(li,"PNG",M,8,24,12,undefined,"FAST");}catch(e){} } }
-  const titleX=logo?M+28:M;
-  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(logo?14:16);
-  doc.text(company||"SLV Global",titleX,18,{maxWidth:W-titleX-M});
-  doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setGState(new doc.GState({opacity:0.7}));
-  doc.text(tagline||"Premium Bathroom Mirrors",titleX,26,{maxWidth:W-titleX-M});
-  doc.setGState(new doc.GState({opacity:1}));
-  // product count pill (right side)
-  doc.setFillColor(255,255,255); doc.setGState(new doc.GState({opacity:0.15}));
-  doc.roundedRect(W-M-40,14,40,12,4,4,"F");
-  doc.setGState(new doc.GState({opacity:1})); doc.setFontSize(8); doc.setFont("helvetica","bold");
-  doc.text(`${products.length} Products`,W-M-20,21.5,{align:"center"});
 
-  const foot=()=>{ doc.setFillColor(ar,ag,ab); doc.rect(0,H-8,W,8,"F"); doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(6.5); doc.text(company||"SLV Global",M,H-2.5); doc.setFont("helvetica","normal"); doc.text(tagline||"Premium Bathroom Mirrors",W-M,H-2.5,{align:"right"}); };
+  // logo
+  let logoY=52;
+  if(logo){ const li=await loadImg(logo); if(li){ try{ doc.addImage(li,"PNG",M,logoY,36,18,undefined,"FAST"); logoY+=26; }catch(e){} } }
 
-  // ── Products — 2 per page, from page 1 (right after header) ──
-  let y = HDRH+6;
-  let firstPage = true;
-  const IW=82, IH=58;
-  const PH=IH+10; // per-product height block
+  // company name
+  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(32);
+  doc.text(company||"SLV Global",M,logoY+14);
+  // tagline
+  doc.setFont("helvetica","normal"); doc.setFontSize(13);
+  doc.setTextColor(180,180,200);
+  doc.text(tagline||"Premium Bathroom Mirrors",M,logoY+26);
 
+  // big accent line
+  doc.setFillColor(ar,ag,ab); doc.rect(M,logoY+34,40,1.5,"F");
+
+  // stats
+  const cats=[...new Set(products.map(p=>p.category))];
+  const statY=logoY+56;
+  [[products.length,"Products"],[cats.length,"Categories"]].forEach(([v,l],i)=>{
+    const sx=M+i*55;
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(28);
+    doc.text(String(v),sx,statY);
+    doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(150,150,180);
+    doc.text(l,sx,statY+8);
+  });
+
+  // preview grid — first 4 product images tiled bottom half
+  const imgs4=products.slice(0,4);
+  if(imgs4.length>0){
+    const GY=H/2+10, GH=H/2-30, GW=(W-M*2-6)/2;
+    for(let i=0;i<Math.min(imgs4.length,4);i++){
+      const img=await loadImg(imgs4[i].images?.[0]);
+      const gx=M+(i%2)*(GW+6), gy=GY+Math.floor(i/2)*(GH/2+4);
+      doc.setFillColor(30,30,50); doc.roundedRect(gx,gy,GW,GH/2-2,3,3,"F");
+      if(img){ doc.saveGraphicsState(); doc.roundedRect(gx,gy,GW,GH/2-2,3,3,"S"); fillImg(img,gx,gy,GW,GH/2-2); doc.restoreGraphicsState(); }
+    }
+  }
+
+  // bottom strip
+  doc.setFillColor(ar,ag,ab); doc.rect(0,H-12,W,12,"F");
+  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7);
+  doc.text(company||"SLV Global",M,H-4.5);
+  doc.setFont("helvetica","normal"); doc.text("Confidential · Not for redistribution",W-M,H-4.5,{align:"right"});
+
+  // ── ONE PRODUCT PER PAGE ────────────────────────────────────────────────────
   for(let pi=0;pi<products.length;pi++){
     const p=products[pi];
-    // start new page if needed (not first)
-    if(!firstPage && y + PH > H-16){ doc.addPage(); y=10; }
-    firstPage=false;
+    doc.addPage();
 
+    // ── Full-bleed image top half ──
+    const IMG_H=130;
+    doc.setFillColor(230,230,238); doc.rect(0,0,W,IMG_H,"F");
     const img=await loadImg(p.images?.[0]);
-    // image box
-    doc.setFillColor(235,235,242); doc.roundedRect(M,y,IW,IH,3,3,"F");
-    drawImg(img,M,y,IW,IH);
-    // stock badge
-    doc.setFillColor(...scRgb(p.stock)); doc.roundedRect(M+2,y+2,26,6,2,2,"F");
-    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(5);
-    doc.text(p.stock||"In Stock",M+15,y+5.8,{align:"center"});
+    if(img) fillImg(img,0,0,W,IMG_H);
 
-    // right panel
-    const tx=M+IW+7, tw=W-tx-M;
-    // category label
-    doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(6.5);
-    doc.text((p.category||"").toUpperCase(),tx,y+7);
-    // product name
-    doc.setTextColor(20,20,20); doc.setFontSize(12);
-    const nl=doc.splitTextToSize(p.name||"",tw);
-    nl.slice(0,2).forEach((l,i)=>doc.text(l,tx,y+15+i*6.5));
-    const nLines=Math.min(nl.length,2);
-    // divider
-    const divY=y+15+nLines*6.5+2;
-    doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:0.12}));
-    doc.line(tx,divY,tx+tw,divY); doc.setGState(new doc.GState({opacity:1}));
-    // specs
+    // dark gradient overlay at bottom of image (so badges are readable)
+    doc.setFillColor(0,0,0); doc.setGState(new doc.GState({opacity:0.35}));
+    doc.rect(0,IMG_H-20,W,20,"F"); doc.setGState(new doc.GState({opacity:1}));
+
+    // stock badge — top left
+    const [sr,sg,sb]=rgb(STOCK_C[p.stock]||"#888");
+    doc.setFillColor(sr,sg,sb); doc.roundedRect(M,M,32,8,3,3,"F");
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(6);
+    // dot
+    doc.setFillColor(255,255,255); doc.circle(M+4,M+4,1.5,"F");
+    doc.text((p.stock||"In Stock").toUpperCase(),M+8,M+5.2);
+
+    // price — bottom right of image
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(22);
+    doc.text(fmtPrice(p.price),W-M,IMG_H-6,{align:"right"});
+    if(p.sku){
+      doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(220,220,220);
+      doc.text("SKU: "+p.sku,W-M,IMG_H-1,{align:"right"});
+    }
+
+    // thumbnail strip if multiple images
+    const extraImgs=p.images?.slice(1,4)||[];
+    let contentY=IMG_H+10;
+    if(extraImgs.length>0){
+      for(let ti=0;ti<extraImgs.length;ti++){
+        const ti_img=await loadImg(extraImgs[ti]);
+        const tx2=M+ti*(18+4), tw2=18, th2=14;
+        doc.setFillColor(220,220,232); doc.roundedRect(tx2,IMG_H+2,tw2,th2,2,2,"F");
+        if(ti_img) fillImg(ti_img,tx2,IMG_H+2,tw2,th2);
+      }
+      contentY=IMG_H+20;
+    }
+
+    // ── Category label ──
+    doc.setFont("helvetica","bold"); doc.setFontSize(7.5);
+    doc.setTextColor(ar,ag,ab);
+    doc.text((p.category||"").toUpperCase(),M,contentY);
+    // letter-spacing simulation
+    contentY+=7;
+
+    // ── Product name ──
+    doc.setFont("helvetica","bold"); doc.setFontSize(22);
+    doc.setTextColor(15,15,30);
+    const nameLines=doc.splitTextToSize(p.name||"Untitled",W-M*2);
+    nameLines.slice(0,2).forEach((l,i)=>doc.text(l,M,contentY+i*10));
+    contentY+=nameLines.slice(0,2).length*10+8;
+
+    // ── Spec boxes — 3 columns ──
     const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLOUR",v:p.colour||"—"},{l:"FINISH",v:getFinish(p)||"—"}];
-    const sY=divY+5;
-    specs.forEach((sp,idx)=>{ const sx=tx+idx*(tw/3); doc.setFont("helvetica","bold"); doc.setFontSize(5); doc.setTextColor(ar,ag,ab); doc.text(sp.l,sx,sY); doc.setFont("helvetica","normal"); doc.setFontSize(7.5); doc.setTextColor(40,40,40); doc.text(sp.v,sx,sY+5,{maxWidth:tw/3-2}); });
-    // description — up to 4 lines
-    if(p.description){ const dY=sY+14; doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(80,80,80); const dl=doc.splitTextToSize(p.description,tw); dl.slice(0,4).forEach((l,i)=>doc.text(l,dY+i*4.5>y+IH-10?tx:tx,dY+i*4.5)); }
-    // price + sku row
-    doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.setTextColor(ar,ag,ab);
-    doc.text(fmtPrice(p.price),tx,y+IH-3);
-    if(p.sku){ doc.setFont("helvetica","normal"); doc.setFontSize(6.5); doc.setTextColor(160,160,160); doc.text("SKU: "+p.sku,tx+tw,y+IH-3,{align:"right"}); }
+    const bw=(W-M*2-8)/3, bh=18;
+    specs.forEach((sp,i)=>{
+      const bx=M+i*(bw+4);
+      doc.setFillColor(246,246,250); doc.roundedRect(bx,contentY,bw,bh,3,3,"F");
+      doc.setFont("helvetica","bold"); doc.setFontSize(5.5); doc.setTextColor(ar,ag,ab);
+      doc.text(sp.l,bx+4,contentY+5.5);
+      doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(15,15,30);
+      const vlines=doc.splitTextToSize(sp.v,bw-8);
+      vlines.slice(0,2).forEach((vl,vi)=>doc.text(vl,bx+4,contentY+11+vi*5));
+    });
+    contentY+=bh+10;
 
-    y+=PH;
-    // separator
-    if(pi<products.length-1 && y+PH<=H-16){ doc.setDrawColor(220,220,230); doc.setGState(new doc.GState({opacity:0.5})); doc.line(M,y-2,W-M,y-2); doc.setGState(new doc.GState({opacity:1})); }
-    else if(y+PH>H-16 && pi<products.length-1){ foot(); doc.addPage(); y=10; firstPage=false; }
+    // ── Description with left accent bar ──
+    if(p.description){
+      doc.setFillColor(ar,ag,ab); doc.rect(M,contentY,1.5,40,"F"); // accent bar
+      doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(50,50,70);
+      const dlines=doc.splitTextToSize(p.description,W-M*2-8);
+      dlines.slice(0,6).forEach((l,i)=>doc.text(l,M+6,contentY+5+i*5.5));
+      contentY+=Math.min(dlines.length,6)*5.5+16;
+    }
+
+    // ── Features checklist ──
+    if(p.features){
+      const feats=p.features.split(/[,;]+/).map(f=>f.trim()).filter(Boolean).slice(0,6);
+      if(feats.length>0){
+        doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.setTextColor(ar,ag,ab);
+        doc.text("KEY FEATURES",M,contentY); contentY+=7;
+        feats.forEach(f=>{
+          // checkbox circle
+          doc.setFillColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:0.12}));
+          doc.circle(M+3,contentY-1.5,3,"F"); doc.setGState(new doc.GState({opacity:1}));
+          doc.setFillColor(ar,ag,ab); doc.circle(M+3,contentY-1.5,1.5,"F");
+          // checkmark
+          doc.setDrawColor(255,255,255); doc.setLineWidth(0.6);
+          doc.line(M+1.8,contentY-1.5,M+2.8,contentY-0.5); doc.line(M+2.8,contentY-0.5,M+4.4,contentY-2.5);
+          doc.setLineWidth(0.2);
+          doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(25,25,45);
+          doc.text(f,M+8,contentY); contentY+=7;
+        });
+      }
+    }
+
+    // ── Footer ──
+    doc.setFillColor(ar,ag,ab); doc.rect(0,H-10,W,10,"F");
+    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7);
+    doc.text(company||"SLV Global",M,H-3.5);
+    doc.setFont("helvetica","normal");
+    doc.text(`${pi+1} of ${products.length}`,W/2,H-3.5,{align:"center"});
+    doc.text(tagline||"Premium Bathroom Mirrors",W-M,H-3.5,{align:"right"});
   }
-  foot();
+
   doc.save(`${(company||"SLV-Global").replace(/\s+/g,"-")}-Catalogue.pdf`);
 }
 
@@ -675,7 +775,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.5 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.6 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
