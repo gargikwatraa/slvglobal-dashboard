@@ -575,7 +575,7 @@ function ShareCatalogueView({products,company,tagline,logo}){
 }
 
 // ── Settings ──────────────────────────────────────────────────────────────────
-function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload,logoRef,onSaveBrand,savingBrand,darkMode,setDarkMode}){
+function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload,logoRef,onSaveBrand,savingBrand,darkMode,setDarkMode,onLogout}){
   const C=useT();
   const inp={width:"100%",padding:"12px 14px",borderRadius:12,border:`1px solid ${C.border}`,fontSize:14,outline:"none",background:C.card,color:C.text,boxSizing:"border-box",fontFamily:"inherit"};
   const lbl={fontSize:12,fontWeight:600,color:C.textSec,marginBottom:6,display:"block"};
@@ -631,6 +631,11 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
           </div>
           <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.4 · © 2025 SLV Global</div>
         </div>
+
+        {/* Logout */}
+        <button onClick={onLogout} style={{width:"100%",padding:"15px",background:"transparent",border:`1px solid ${C.danger}30`,borderRadius:16,cursor:"pointer",color:C.danger,fontSize:15,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
+          <Ic n="lock" s={18} c={C.danger}/> Lock App
+        </button>
       </div>
     </div>
   );
@@ -748,9 +753,10 @@ export default function App() {
 
   useEffect(()=>{ const s=localStorage.getItem("slv_dark"); if(s==="1") setDarkMode(true); },[]);
   useEffect(()=>{ localStorage.setItem("slv_dark",darkMode?"1":"0"); },[darkMode]);
-  // Keep session alive for 8 hours
-  useEffect(()=>{ if(unlocked) localStorage.setItem("slv_unlocked",Date.now().toString()); },[unlocked]);
-  useEffect(()=>{ const t=localStorage.getItem("slv_unlocked"); if(t&&Date.now()-parseInt(t)<8*60*60*1000) setUnlocked(true); },[]);
+  // sessionStorage: cleared when browser/tab closes — forces PIN on every new session
+  useEffect(()=>{ if(unlocked) sessionStorage.setItem("slv_unlocked","1"); },[unlocked]);
+  useEffect(()=>{ if(sessionStorage.getItem("slv_unlocked")==="1") setUnlocked(true); },[]);
+  const handleLogout=()=>{ sessionStorage.removeItem("slv_unlocked"); setUnlocked(false); setScreen("dashboard"); };
 
   useEffect(()=>{
     (async()=>{
@@ -811,7 +817,7 @@ export default function App() {
               {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)}/>}
               {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd}/>}
               {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} exporting={exporting} onExportPDF={async pgSz=>{ setExporting(true); await generatePDF({products,company,tagline,pageSize:pgSz,logo}); setExporting(false); }}/>}
-              {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode}/>}
+              {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode} onLogout={handleLogout}/>}
               {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("catalogues");}} onSave={handleSave} saving={saving}/>}
             </div>
             {!noNav&&<BottomNav active={["dashboard","catalogues","preview","settings"].includes(screen)?screen:"dashboard"} onNav={s=>setScreen(s)}/>}
