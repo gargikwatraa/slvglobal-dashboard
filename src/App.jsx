@@ -102,7 +102,7 @@ async function generatePDF({ products, company, tagline, template, pageSize, log
         doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text((p.category||"").toUpperCase(),x+4,y+IH+7);
         doc.setTextColor(15,15,15); doc.setFontSize(10); doc.text(p.name||"",x+4,y+IH+14,{maxWidth:cW-8});
         doc.setFont("helvetica","normal"); doc.setTextColor(100,100,100); doc.setFontSize(6.5);
-        doc.text([p.size,p.colour,p.frameFinish].filter(Boolean).join(" · "),x+4,y+IH+21,{maxWidth:cW-8});
+        doc.text([p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · "),x+4,y+IH+21,{maxWidth:cW-8});
         if(p.description) doc.text(p.description.slice(0,60)+(p.description.length>60?"…":""),x+4,y+IH+27,{maxWidth:cW-8});
         doc.setFont("helvetica","bold"); doc.setFontSize(12); doc.setTextColor(ar,ag,ab); doc.text(p.price||"",x+cW-4,y+CH-5,{align:"right"});
       }
@@ -122,7 +122,7 @@ async function generatePDF({ products, company, tagline, template, pageSize, log
       doc.setTextColor(10,10,10); doc.setFontSize(26); const nl=doc.splitTextToSize(p.name||"",W-28); nl.forEach((l,i)=>doc.text(l,14,y+i*10)); y+=nl.length*10+4;
       doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:.18})); doc.line(14,y,W-14,y); doc.setGState(new doc.GState({opacity:1})); y+=9;
       if(p.description){ doc.setFont("helvetica","normal"); doc.setTextColor(70,70,70); doc.setFontSize(10.5); const dl=doc.splitTextToSize(p.description,W-28); for(let i=0;i<Math.min(dl.length,5);i++) doc.text(dl[i],14,y+i*6.5); y+=Math.min(dl.length,5)*6.5+10; }
-      const boxes=[{l:"Size",v:p.size||"—"},{l:"Colour",v:p.colour||"—"},{l:"Frame",v:p.frameFinish||"—"},{l:"Price",v:p.price||"—"}];
+      const boxes=[{l:"Size",v:p.size||"—"},{l:"Colour",v:p.colour||"—"},{l:"Frame",v:(p.framefinish||p.frameFinish||"—")},{l:"Price",v:p.price||"—"}];
       if(y+26<H-20){ boxes.forEach((b,idx)=>{ const bx=14+idx*49; doc.setFillColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:.07})); doc.roundedRect(bx,y,44,24,5,5,"F"); doc.setGState(new doc.GState({opacity:1})); doc.setFont("helvetica","bold"); doc.setFontSize(6); doc.setTextColor(ar,ag,ab); doc.text(b.l.toUpperCase(),bx+22,y+8,{align:"center"}); doc.setFontSize(10); doc.setTextColor(15,15,15); doc.text(b.v,bx+22,y+18,{align:"center"}); }); }
       foot();
     }
@@ -163,7 +163,7 @@ async function generatePDF({ products, company, tagline, template, pageSize, log
           doc.setTextColor(ar,ag,ab); doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.text((p.category||"").toUpperCase(),tx+4,y+10);
           doc.setTextColor(15,15,15); doc.setFontSize(14); const nl=doc.splitTextToSize(p.name||"",tw-6); nl.slice(0,2).forEach((l,i)=>doc.text(l,tx+4,y+20+i*9));
           doc.setFont("helvetica","normal"); doc.setTextColor(90,90,90); doc.setFontSize(8);
-          doc.text([p.size,p.colour,p.frameFinish].filter(Boolean).join(" · "),tx+4,y+40,{maxWidth:tw-6});
+          doc.text([p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · "),tx+4,y+40,{maxWidth:tw-6});
           if(p.description) doc.text(p.description.slice(0,80),tx+4,y+48,{maxWidth:tw-6});
           doc.setFont("helvetica","bold"); doc.setFontSize(14); doc.setTextColor(ar,ag,ab); doc.text(p.price||"",tx+4,y+FH-6);
           pi++; y+=FH+14;
@@ -588,7 +588,7 @@ function InventoryScreen({ products, onAdd, onEdit, onDelete, onPreview, onShare
                 <LazyImg src={p.images?.[0]} alt={p.name} style={{ width:72,height:72,flexShrink:0 }} radius={10}/>
                 <div style={{ flex:1,minWidth:0 }}>
                   <div style={{ fontSize:14,fontWeight:700,color:C.text,marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap" }}>{p.name}</div>
-                  <div style={{ fontSize:11,color:C.textMuted,marginBottom:4 }}>{[p.size,p.colour,p.frameFinish].filter(Boolean).join(" · ")}</div>
+                  <div style={{ fontSize:11,color:C.textMuted,marginBottom:4 }}>{[p.size,p.colour,p.framefinish||p.frameFinish].filter(Boolean).join(" · ")}</div>
                   <div style={{ display:"flex",alignItems:"center",gap:8 }}>
                     <span style={{ fontSize:14,fontWeight:700,color:C.accent }}>{p.price||"—"}</span>
                     <span style={{ fontSize:10,fontWeight:700,color:STOCK_C[p.stock]||C.textMuted,background:`${STOCK_C[p.stock]||C.textMuted}20`,padding:"2px 8px",borderRadius:20 }}>{p.stock}</span>
@@ -675,7 +675,31 @@ function SettingsScreen({ company, setCompany, tagline, setTagline, logo, onLogo
         <div style={{ background:C.card,borderRadius:16,padding:16,border:`1px solid ${C.border}` }}>
           <div style={{ fontSize:14,fontWeight:700,color:C.text,marginBottom:6 }}>About SLV Global</div>
           <div style={{ fontSize:13,color:C.textSec,lineHeight:1.7 }}>Premium bathroom mirror catalogue builder. Create, manage and export beautiful product catalogues with AI-powered descriptions.</div>
-          <div style={{ marginTop:8,fontSize:11,color:C.textMuted }}>Version 1.0.0 · © 2025 SLV Global</div>
+          <div style={{ marginTop:10,padding:"10px 12px",background:C.bg,borderRadius:10,border:`1px solid ${C.border}` }}>
+            <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6 }}>
+              <span style={{ fontSize:11,color:C.textMuted,fontWeight:600 }}>DEPLOYED</span>
+              <span style={{ fontSize:11,color:C.textMuted,fontFamily:"monospace" }}>
+                {new Date(__BUILD_TIME__).toLocaleString("en-IN",{ day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" })}
+              </span>
+            </div>
+            <div style={{ fontSize:11,color:C.textMuted,marginBottom:10 }}>
+              If the app feels outdated, clear the cache to get the latest version.
+            </div>
+            <button onClick={async()=>{
+              if("serviceWorker" in navigator){
+                const regs = await navigator.serviceWorker.getRegistrations();
+                for(const r of regs) await r.unregister();
+              }
+              if("caches" in window){
+                const keys = await caches.keys();
+                await Promise.all(keys.map(k=>caches.delete(k)));
+              }
+              window.location.reload(true);
+            }} style={{ width:"100%",padding:"10px",background:"#FF3B3015",border:"1px solid #FF3B3030",borderRadius:10,cursor:"pointer",color:C.danger,fontSize:13,fontWeight:700 }}>
+              Clear Cache &amp; Reload
+            </button>
+          </div>
+          <div style={{ marginTop:8,fontSize:11,color:C.textMuted }}>Version 1.0.2 · © 2025 SLV Global</div>
         </div>
       </div>
     </div>
@@ -758,12 +782,23 @@ export default function App() {
   // Load data
   useEffect(()=>{
     (async()=>{
-      const [{ data:prods },{ data:settings }] = await Promise.all([
+      console.log("🔄 Loading data...");
+      console.log("🔑 Supabase URL:", import.meta.env.VITE_SUPABASE_URL || "MISSING");
+      console.log("🔑 Anon key:", import.meta.env.VITE_SUPABASE_ANON_KEY ? "SET" : "MISSING");
+
+      const [prodsRes, settingsRes] = await Promise.all([
         db.from("products").select("*").order("sort_order",{ascending:true}).order("created_at",{ascending:true}),
         db.from("settings").select("*").eq("key","brand").single()
       ]);
-      if (prods) setProducts(prods);
-      if (settings?.value) { const v=settings.value; setCompany(v.company||"SLV Global"); setTagline(v.tagline||"Premium Bathroom Mirrors"); setLogo(v.logo||null); }
+
+      if (prodsRes.error)  console.error("PRODUCTS LOAD FAILED:", prodsRes.error.message, prodsRes.error);
+      else                 console.log("PRODUCTS LOADED:", prodsRes.data?.length, "rows", prodsRes.data);
+
+      if (settingsRes.error && settingsRes.error.code !== "PGRST116") console.warn("SETTINGS LOAD FAILED:", settingsRes.error.message, settingsRes.error);
+      else console.log("SETTINGS LOADED:", settingsRes.data);
+
+      if (prodsRes.data) setProducts(prodsRes.data);
+      if (settingsRes.data?.value) { const v=settingsRes.data.value; setCompany(v.company||"SLV Global"); setTagline(v.tagline||"Premium Bathroom Mirrors"); setLogo(v.logo||null); }
       setLoading(false);
     })();
   },[]);
@@ -787,32 +822,40 @@ export default function App() {
       description: safeText(form.description||""),
       tags:        (form.tags||"").split(",").map(t=>safeTags(t)).filter(Boolean).slice(0,10),
       images:      (form.images||[]).slice(0,3),
-      frameFinish: form.frameFinish||FINISHES[0],
+      framefinish: form.frameFinish||FINISHES[0],
       stock:       STOCK_OPTS.includes(form.stock)?form.stock:"In Stock",
       sku:         safeShort(form.sku||""),
       features:    safeShort(form.features||""),
     };
+    console.log("💾 Saving product:", p.name, "| edit mode:", !!editProduct);
     if (editProduct) {
-      const { data }=await db.from("products").update(p).eq("id",editProduct.id).select().single();
-      if (data) setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x));
+      const { data, error }=await db.from("products").update(p).eq("id",editProduct.id).select().single();
+      if (error) { console.error("UPDATE FAILED:", error.message, error); alert("Save failed: " + error.message); }
+      else { console.log("UPDATE OK:", data); if (data) setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x)); }
     } else {
-      const { data }=await db.from("products").insert({...p,sort_order:products.length}).select().single();
-      if (data) setProducts(ps=>[...ps,data]);
+      const { data, error }=await db.from("products").insert({...p,sort_order:products.length}).select().single();
+      if (error) { console.error("INSERT FAILED:", error.message, error); alert("Save failed: " + error.message); }
+      else { console.log("INSERT OK:", data); if (data) setProducts(ps=>[...ps,data]); }
     }
     setSaving(false); setEditProduct(null); setScreen("inventory");
   };
 
   const handleDelete = async id => {
     if (!window.confirm("Delete this mirror?")) return;
-    await db.from("products").delete().eq("id",id);
-    setProducts(ps=>ps.filter(p=>p.id!==id));
+    console.log("🗑️ Deleting product id:", id);
+    const { error } = await db.from("products").delete().eq("id",id);
+    if (error) { console.error("DELETE FAILED:", error.message, error); alert("Delete failed: " + error.message); }
+    else { console.log("DELETE OK:", id); setProducts(ps=>ps.filter(p=>p.id!==id)); }
   };
 
   const saveBrand = async () => {
     setSavingBrand(true);
-    await db.from("settings").upsert({ key:"brand",value:{ company,tagline,logo } });
+    console.log("💾 Saving brand settings...");
+    const { error } = await db.from("settings").upsert({ key:"brand",value:{ company,tagline,logo } });
+    if (error) { console.error("BRAND SAVE FAILED:", error.message, error); alert("Save failed: " + error.message); }
+    else console.log("BRAND SAVE OK");
     setSavingBrand(false);
-    alert("Brand settings saved!");
+    if (!error) alert("Brand settings saved!");
   };
 
   const openEdit = p => { setEditProduct(p); setScreen("edit-product"); };
