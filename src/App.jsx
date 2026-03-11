@@ -102,17 +102,19 @@ async function generatePDF({ products, company, tagline, logo }) {
   // Load logo from saved brand settings (passed in as base64 data URL)
   const logoImg = logo ? await loadImg(logo) : null;
 
-  // Left panel — deep navy brand block (40% width)
+  // Left panel — deep navy brand block (42% width)
   const LP = W*0.42;
   fillRGB(18,20,48); doc.rect(0,0,LP,H,"F");
 
-  // Subtle diagonal texture lines on left panel
-  doc.setDrawColor(255,255,255); doc.setGState(new doc.GState({opacity:0.03}));
-  doc.setLineWidth(8);
-  for(let i=-H;i<W;i+=22) doc.line(i,0,i+H,H);
+  // Subtle large circle decorations — very low opacity, no stripes
+  doc.setDrawColor(255,255,255); doc.setGState(new doc.GState({opacity:0.05}));
+  doc.setLineWidth(0.4);
+  doc.circle(LP*0.15, H*0.72, 38,"S");
+  doc.circle(LP*0.15, H*0.72, 26,"S");
+  doc.circle(LP*0.78, H*0.18, 22,"S");
   doc.setLineWidth(0.2); doc.setGState(new doc.GState({opacity:1}));
 
-  // Accent purple vertical strip (inner edge of left panel)
+  // Accent blue vertical strip (inner edge of left panel)
   fillRGB(...BLUE); doc.rect(LP-3,0,3,H,"F");
 
   // Right panel — pure white
@@ -207,26 +209,32 @@ async function generatePDF({ products, company, tagline, logo }) {
   const introLines = doc.splitTextToSize(intro, RW2);
   introLines.slice(0,5).forEach((l,i)=>doc.text(l, RM, 120+i*5.5));
 
-  // Product image mosaic — bottom right quadrant
-  const mosaicY = 148, mosaicH = H-mosaicY-20;
-  const mosaicW = RW2;
-  const firstImgs = products.slice(0,3);
-  if(firstImgs.length>0){
-    const cellW = mosaicW/Math.min(firstImgs.length,3)-3;
-    for(let mi=0;mi<Math.min(firstImgs.length,3);mi++){
-      const mImg = await loadImg(firstImgs[mi].images?.[0]);
-      const mx = RM + mi*(cellW+4);
-      fillRGB(230,232,240); doc.roundedRect(mx,mosaicY,cellW,mosaicH,3,3,"F");
-      if(mImg) coverImg(mImg, mx, mosaicY, cellW, mosaicH);
-      // product name caption below image
-      doc.setFont("helvetica","bold"); doc.setFontSize(6.5);
-      doc.setTextColor(...NAVY);
-      const capLines=doc.splitTextToSize(firstImgs[mi].name||"",cellW);
-      doc.text(capLines[0]||"",mx,mosaicY+mosaicH+5);
-    }
-  }
+  // Category list — clean bullet list in place of image mosaic
+  const cats2 = [...new Set(products.map(p=>p.category))];
+  let catY = 155;
+  doc.setFont("helvetica","bold"); doc.setFontSize(7);
+  doc.setTextColor(160,165,185);
+  doc.text("WHAT'S INSIDE", RM, catY); catY+=8;
+  doc.setDrawColor(...BLUE); doc.setLineWidth(0.5);
+  doc.line(RM, catY, RM+RW2, catY); catY+=7;
+  doc.setLineWidth(0.2);
+  cats2.slice(0,8).forEach((cat,ci)=>{
+    // alternating row background
+    if(ci%2===0){ fillRGB(248,249,252); doc.rect(RM, catY-4, RW2, 9,"F"); }
+    // blue dot
+    fillRGB(...BLUE); doc.circle(RM+3, catY+0.5, 1.5,"F");
+    doc.setFont("helvetica","normal"); doc.setFontSize(9);
+    doc.setTextColor(...NAVY);
+    doc.text(cat, RM+9, catY+1);
+    // product count right-aligned
+    const cnt = products.filter(p=>p.category===cat).length;
+    doc.setFont("helvetica","bold"); doc.setFontSize(8);
+    doc.setTextColor(...BLUE);
+    doc.text(`${cnt} product${cnt!==1?"s":""}`, RM+RW2, catY+1, {align:"right"});
+    catY += 10;
+  });
 
-  // Bottom right — contact/info strip
+  // Bottom right — info strip
   doc.setFont("helvetica","normal"); doc.setFontSize(7);
   doc.setTextColor(160,165,185);
   doc.text(`${company||"SLV Global"}  ·  ${new Date().getFullYear()}`, RM, H-10);
@@ -263,10 +271,11 @@ async function generatePDF({ products, company, tagline, logo }) {
 
       // ── Name (left) + Price (right) on same baseline ──
       const nameY = ry + 9;
-      // Price — right-aligned, same row as name
+      // Price — right-aligned. jsPDF helvetica can't render ₹ glyph, use "INR" prefix
+      const rawPrice = (p.price||"").toString().replace(/[₹\s]/g,"").trim();
+      const priceStr = rawPrice ? `INR ${rawPrice}` : "—";
       doc.setFont("helvetica","bold"); doc.setFontSize(15);
       setRGB(...BLUE);
-      const priceStr = fmtPrice(p.price);
       const priceW = doc.getTextWidth(priceStr);
       doc.text(priceStr, RX+RW, nameY, {align:"right"});
       // Product name — constrained so it doesn't overlap price
@@ -882,7 +891,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.8 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.9 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
