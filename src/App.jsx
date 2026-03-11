@@ -98,7 +98,141 @@ async function generatePDF({ products, company, tagline, logo }) {
     doc.text("Document Ref: CAT-2025-V1", W-M, H-8, {align:"right"});
   };
 
-  // ── PRE-CALCULATE PAGES ─────────────────────────────────────────────────────
+  // ── BRANDED INTRO / COVER PAGE ──────────────────────────────────────────────
+  // Load logo from saved brand settings (passed in as base64 data URL)
+  const logoImg = logo ? await loadImg(logo) : null;
+
+  // Left panel — deep navy brand block (40% width)
+  const LP = W*0.42;
+  fillRGB(18,20,48); doc.rect(0,0,LP,H,"F");
+
+  // Subtle diagonal texture lines on left panel
+  doc.setDrawColor(255,255,255); doc.setGState(new doc.GState({opacity:0.03}));
+  doc.setLineWidth(8);
+  for(let i=-H;i<W;i+=22) doc.line(i,0,i+H,H);
+  doc.setLineWidth(0.2); doc.setGState(new doc.GState({opacity:1}));
+
+  // Accent purple vertical strip (inner edge of left panel)
+  fillRGB(...BLUE); doc.rect(LP-3,0,3,H,"F");
+
+  // Right panel — pure white
+  fillRGB(255,255,255); doc.rect(LP,0,W-LP,H,"F");
+
+  // ── Left panel content ──
+  const LM = 14; // left panel inner margin
+
+  // Logo — top of left panel
+  let logoBottomY = 36;
+  if(logoImg){
+    const lw=Math.min(LP-LM*2, 52), lh=lw*(logoImg.naturalHeight/Math.max(logoImg.naturalWidth,1));
+    const lhClamped=Math.min(lh,28);
+    const lwFinal=lhClamped*(logoImg.naturalWidth/Math.max(logoImg.naturalHeight,1));
+    try{ doc.addImage(logoImg, "PNG", LM, 20, lwFinal, lhClamped, undefined, "FAST"); }catch(e){}
+    logoBottomY = 20 + lhClamped + 10;
+  }
+
+  // Thin white divider below logo
+  doc.setDrawColor(255,255,255); doc.setGState(new doc.GState({opacity:0.15}));
+  doc.line(LM, logoBottomY, LP-LM, logoBottomY);
+  doc.setGState(new doc.GState({opacity:1}));
+
+  // Company name — large, white, bold
+  doc.setFont("helvetica","bold"); doc.setFontSize(22);
+  doc.setTextColor(255,255,255);
+  const companyLines = doc.splitTextToSize((company||"SLV Global").toUpperCase(), LP-LM*2);
+  companyLines.slice(0,3).forEach((l,i)=>doc.text(l, LM, logoBottomY+14+i*11));
+  const compNameBottom = logoBottomY+14+Math.min(companyLines.length,3)*11;
+
+  // Tagline — smaller, muted
+  doc.setFont("helvetica","normal"); doc.setFontSize(8.5);
+  doc.setTextColor(180,185,210);
+  const tagLines = doc.splitTextToSize(tagline||"Premium Bathroom Mirrors", LP-LM*2);
+  tagLines.slice(0,3).forEach((l,i)=>doc.text(l, LM, compNameBottom+6+i*5.5));
+
+  // Accent rule below tagline
+  fillRGB(...BLUE);
+  doc.rect(LM, compNameBottom+6+Math.min(tagLines.length,3)*5.5+5, 24, 1.5,"F");
+
+  // Stats block — mid left panel
+  const cats = [...new Set(products.map(p=>p.category))];
+  const statsY = H*0.52;
+  [
+    [String(products.length), "Products"],
+    [String(cats.length),     "Categories"],
+  ].forEach(([val,lbl],i)=>{
+    const sy = statsY + i*28;
+    doc.setFont("helvetica","bold"); doc.setFontSize(28);
+    doc.setTextColor(255,255,255);
+    doc.text(val, LM, sy);
+    doc.setFont("helvetica","normal"); doc.setFontSize(8);
+    doc.setTextColor(150,155,190);
+    doc.text(lbl, LM, sy+7);
+    // small accent line
+    fillRGB(...BLUE); doc.rect(LM, sy+11, 16, 0.8,"F");
+  });
+
+  // Year / edition bottom of left panel
+  doc.setFont("helvetica","normal"); doc.setFontSize(7.5);
+  doc.setTextColor(100,105,140);
+  doc.text(`Catalogue ${new Date().getFullYear()}`, LM, H-18);
+  doc.text("Confidential · For Clients Only", LM, H-12);
+
+  // ── Right panel content ──
+  const RM = LP + 16; // right panel left edge + inner margin
+  const RW2 = W - RM - 14;
+
+  // "PRODUCT CATALOGUE" label — top right
+  doc.setFont("helvetica","bold"); doc.setFontSize(7.5);
+  doc.setTextColor(160,165,185);
+  doc.text("PRODUCT CATALOGUE", RM, 22);
+  doc.setDrawColor(...BLUE); doc.setLineWidth(0.6);
+  doc.line(RM, 24.5, RM+36, 24.5); doc.setLineWidth(0.2);
+
+  // Hero headline — large bold dark text
+  doc.setFont("helvetica","bold"); doc.setFontSize(28);
+  doc.setTextColor(...NAVY);
+  const headline1 = "Premium";
+  const headline2 = "Mirror";
+  const headline3 = "Collection";
+  [headline1,headline2,headline3].forEach((h,i)=>{
+    doc.text(h, RM, 52+i*20);
+    // accent underline on last word only
+    if(i===2){ fillRGB(...BLUE); doc.rect(RM, 56+i*20, doc.getTextWidth(h)*0.6, 1.8,"F"); }
+  });
+
+  // Intro paragraph
+  doc.setFont("helvetica","normal"); doc.setFontSize(8.5);
+  doc.setTextColor(70,75,95);
+  const intro = `Welcome to the ${company||"SLV Global"} ${new Date().getFullYear()} product catalogue. Each mirror in this collection is crafted with precision engineering and premium materials, designed to complement modern bathroom interiors.`;
+  const introLines = doc.splitTextToSize(intro, RW2);
+  introLines.slice(0,5).forEach((l,i)=>doc.text(l, RM, 120+i*5.5));
+
+  // Product image mosaic — bottom right quadrant
+  const mosaicY = 148, mosaicH = H-mosaicY-20;
+  const mosaicW = RW2;
+  const firstImgs = products.slice(0,3);
+  if(firstImgs.length>0){
+    const cellW = mosaicW/Math.min(firstImgs.length,3)-3;
+    for(let mi=0;mi<Math.min(firstImgs.length,3);mi++){
+      const mImg = await loadImg(firstImgs[mi].images?.[0]);
+      const mx = RM + mi*(cellW+4);
+      fillRGB(230,232,240); doc.roundedRect(mx,mosaicY,cellW,mosaicH,3,3,"F");
+      if(mImg) coverImg(mImg, mx, mosaicY, cellW, mosaicH);
+      // product name caption below image
+      doc.setFont("helvetica","bold"); doc.setFontSize(6.5);
+      doc.setTextColor(...NAVY);
+      const capLines=doc.splitTextToSize(firstImgs[mi].name||"",cellW);
+      doc.text(capLines[0]||"",mx,mosaicY+mosaicH+5);
+    }
+  }
+
+  // Bottom right — contact/info strip
+  doc.setFont("helvetica","normal"); doc.setFontSize(7);
+  doc.setTextColor(160,165,185);
+  doc.text(`${company||"SLV Global"}  ·  ${new Date().getFullYear()}`, RM, H-10);
+  doc.text("All specifications subject to change without notice.", W-14, H-10, {align:"right"});
+
+  // ── PRODUCT PAGES ────────────────────────────────────────────────────────────
   const PER_PAGE = 3;
   const totalPages = Math.ceil(products.length / PER_PAGE);
   // row height: image 55mm tall + 8mm gap above + 12mm gap below = 75mm per product row
@@ -108,7 +242,7 @@ async function generatePDF({ products, company, tagline, logo }) {
   const IMG_W = 58, IMG_H = 55;
 
   for(let pg=0;pg<totalPages;pg++){
-    if(pg>0) doc.addPage();
+    doc.addPage();
     drawHeader(pg+1, totalPages);
     drawFooter();
 
@@ -127,12 +261,27 @@ async function generatePDF({ products, company, tagline, logo }) {
       const RW = W - RX - M;        // right content width
       let ry = rowY + 1;
 
-      // Product name
+      // ── Name (left) + Price (right) on same baseline ──
+      const nameY = ry + 9;
+      // Price — right-aligned, same row as name
+      doc.setFont("helvetica","bold"); doc.setFontSize(15);
+      setRGB(...BLUE);
+      const priceStr = fmtPrice(p.price);
+      const priceW = doc.getTextWidth(priceStr);
+      doc.text(priceStr, RX+RW, nameY, {align:"right"});
+      // Product name — constrained so it doesn't overlap price
+      const nameMaxW = RW - priceW - 6;
       doc.setFont("helvetica","bold"); doc.setFontSize(15);
       setRGB(...NAVY);
-      const nameLines = doc.splitTextToSize(p.name||"Untitled", RW);
-      nameLines.slice(0,2).forEach((l,i)=>doc.text(l,RX,ry+9+i*8));
+      const nameLines = doc.splitTextToSize(p.name||"Untitled", nameMaxW);
+      nameLines.slice(0,2).forEach((l,i)=>doc.text(l, RX, nameY+i*8));
       ry += Math.min(nameLines.length,2)*8 + 10;
+
+      // SKU small — below name if present
+      if(p.sku){
+        doc.setFont("helvetica","normal"); doc.setFontSize(6.5); setRGB(...MGRAY);
+        doc.text("SKU: "+p.sku, RX, ry-5);
+      }
 
       // Description (2–3 lines)
       if(p.description){
@@ -145,19 +294,18 @@ async function generatePDF({ products, company, tagline, logo }) {
 
       // Spec row — 3 boxes with top label + value
       const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLOR",v:p.colour||"—"},{l:"FINISH",v:getFinish(p)||"—"}];
-      const SW=(RW-4)/3, SH=16;
+      const SW=(RW)/3, SH=16;
       fillRGB(248,249,252); doc.rect(RX,ry,RW,SH,"F");
       doc.setDrawColor(220,225,235); doc.setLineWidth(0.2);
       doc.rect(RX,ry,RW,SH,"S");
       specs.forEach((sp,si)=>{
-        const sx=RX+si*SW+(si>0?2:0);
+        const sx=RX+si*SW;
         if(si>0){ doc.setDrawColor(220,225,235); doc.line(sx,ry+2,sx,ry+SH-2); }
         doc.setFont("helvetica","bold"); doc.setFontSize(5.5);
-        setRGB(...BLUE); doc.text(sp.l, sx+(si===0?4:5), ry+5.5);
+        setRGB(...BLUE); doc.text(sp.l, sx+4, ry+5.5);
         doc.setFont("helvetica","bold"); doc.setFontSize(9);
         setRGB(...NAVY);
-        const vl=doc.splitTextToSize(sp.v, SW-6);
-        doc.text(vl[0]||sp.v, sx+(si===0?4:5), ry+12);
+        doc.text(doc.splitTextToSize(sp.v,SW-8)[0]||sp.v, sx+4, ry+12);
       });
       ry += SH + 5;
 
@@ -169,20 +317,10 @@ async function generatePDF({ products, company, tagline, logo }) {
           const col = fi < col2 ? 0 : 1;
           const fx = col===0 ? RX : RX+RW/2;
           const fy = ry + (fi < col2 ? fi : fi-col2)*5.5;
-          // blue dot
           fillRGB(...BLUE); doc.circle(fx+1.5, fy-1, 1.5,"F");
           doc.setFont("helvetica","normal"); doc.setFontSize(8); setRGB(...NAVY);
           doc.text(f, fx+5.5, fy);
         });
-      }
-
-      // Price — bottom right of image
-      doc.setFont("helvetica","bold"); doc.setFontSize(13);
-      setRGB(...BLUE);
-      doc.text(fmtPrice(p.price), M+IMG_W-2, rowY+IMG_H+5, {align:"right"});
-      if(p.sku){
-        doc.setFont("helvetica","normal"); doc.setFontSize(6.5); setRGB(...MGRAY);
-        doc.text("SKU: "+p.sku, M, rowY+IMG_H+5);
       }
 
       // Separator line between products (not after last)
@@ -744,7 +882,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.7 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.8 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
