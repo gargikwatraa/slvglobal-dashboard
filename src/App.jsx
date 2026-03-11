@@ -569,7 +569,7 @@ function DashboardScreen({products,onNav}){
 }
 
 // ── Catalogue Screen ──────────────────────────────────────────────────────────
-function CatalogueScreen({products,onBack,onEdit,onAdd}){
+function CatalogueScreen({products,onBack,onEdit,onAdd,onDelete}){
   const C=useT(); const [q,setQ]=useState(""); const [chip,setChip]=useState("All");
   const chips=["All","Wall","Floor","Vanity","LED"];
   const filtered=products.filter(p=>{ const s=q.toLowerCase(); return (!s||p.name?.toLowerCase().includes(s)||p.size?.toLowerCase().includes(s)||p.colour?.toLowerCase().includes(s))&&(chip==="All"||p.category?.toLowerCase().includes(chip.toLowerCase())); });
@@ -600,6 +600,7 @@ function CatalogueScreen({products,onBack,onEdit,onAdd}){
                   <div style={{fontSize:14,fontWeight:700,color:C.accent}}>{fmtPrice(p.price)}</div>
                 </div>
                 <button onClick={()=>onEdit(p)} style={{width:36,height:36,borderRadius:10,background:C.accentDim,border:`1px solid ${C.accentMid}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="edit" s={15} c={C.accent}/></button>
+                <button onClick={()=>onDelete(p.id)} style={{width:36,height:36,borderRadius:10,background:C.isDark?"#FF453A15":"#FF3B3012",border:`1px solid ${C.isDark?"#FF453A30":"#FF3B3025"}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="trash" s={15} c={C.danger}/></button>
               </div>
             ))}
           </div>
@@ -934,7 +935,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.0 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.1 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
@@ -1095,7 +1096,7 @@ export default function App() {
           <>
             <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
               {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)}/>}
-              {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd}/>}
+              {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd} onDelete={handleDelete}/>}
               {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} exporting={exporting} onExportPDF={async()=>{ setExporting(true); await generatePDF({products,company,tagline,logo}); setExporting(false); }}/>}
               {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode} onLogout={handleLogout}/>}
               {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("catalogues");}} onSave={handleSave} saving={saving}/>}
