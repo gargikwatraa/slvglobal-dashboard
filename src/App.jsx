@@ -44,184 +44,153 @@ async function generatePDF({ products, company, tagline, logo }) {
   const { default: jsPDF } = await import("jspdf");
   const W=210, H=297;
   const doc = new jsPDF({ orientation:"portrait", unit:"mm", format:"a4" });
-  const ACC="#1A1A2E";           // dark navy for text
-  const [ar,ag,ab]=hexRgb("#5B52E8"); // accent purple
-  const M=16;
+  const BLUE=[30,80,200];       // #1E50C8 — like reference header blue
+  const NAVY=[15,15,30];
+  const LGRAY=[245,245,248];
+  const MGRAY=[180,185,200];
+  const M=20;                   // page margin
 
-  // helpers
-  const rgb=h=>hexRgb(h);
-  const fillImg=(img,x,y,w,h)=>{
+  // ── helpers ──
+  const setRGB=(r,g,b)=>{ doc.setTextColor(r,g,b); };
+  const fillRGB=(r,g,b)=>{ doc.setFillColor(r,g,b); };
+
+  // Cover-fit image into box (crops to fill)
+  const coverImg=(img,x,y,bw,bh)=>{
     if(!img) return;
     const iw=img.naturalWidth||1, ih=img.naturalHeight||1;
-    const s=Math.max(w/iw, h/ih);          // cover, not contain
+    const s=Math.max(bw/iw, bh/ih);
     const dw=iw*s, dh=ih*s;
-    const ox=x+(w-dw)/2, oy=y+(h-dh)/2;
-    try{ doc.addImage(img,"JPEG",ox,oy,dw,dh); }catch(e){}
+    try{ doc.addImage(img,"JPEG",x+(bw-dw)/2,y+(bh-dh)/2,dw,dh); }catch(e){}
   };
 
-  // ── COVER PAGE ──────────────────────────────────────────────────────────────
-  // dark gradient background
-  doc.setFillColor(18,18,32); doc.rect(0,0,W,H,"F");
-  // accent strip top
-  doc.setFillColor(ar,ag,ab); doc.rect(0,0,W,3,"F");
-  // decorative circles
-  doc.setDrawColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:0.08}));
-  doc.circle(W-30,50,60,"S"); doc.circle(W-30,50,40,"S"); doc.circle(30,H-40,50,"S");
-  doc.setGState(new doc.GState({opacity:1}));
+  // ── PAGE HEADER (drawn on every page) ──────────────────────────────────────
+  const drawHeader=(pageNum,totalPages)=>{
+    // top rule — thin blue line full width
+    fillRGB(...BLUE); doc.rect(M,10,W-M*2,0.6,"F");
+    // company name — bold blue
+    doc.setFont("helvetica","bold"); doc.setFontSize(18);
+    setRGB(...BLUE);
+    doc.text(company||"SLV GLOBAL", M, 20);
+    // tagline below name
+    doc.setFont("helvetica","normal"); doc.setFontSize(7.5);
+    setRGB(...MGRAY);
+    doc.text((tagline||"PREMIUM BATHROOM MIRRORS").toUpperCase(), M, 26);
+    // right side: doc title
+    doc.setFont("helvetica","bold"); doc.setFontSize(9);
+    setRGB(...NAVY);
+    doc.text("Product Specification Sheet", W-M, 19, {align:"right"});
+    doc.setFont("helvetica","normal"); doc.setFontSize(7.5);
+    setRGB(...MGRAY);
+    // collection name from category or generic
+    doc.text(`Mirror Collection · Page ${pageNum} of ${totalPages}`, W-M, 26, {align:"right"});
+    // horizontal divider
+    doc.setDrawColor(210,215,230); doc.setLineWidth(0.3);
+    doc.line(M, 30, W-M, 30); doc.setLineWidth(0.2);
+  };
 
-  // logo
-  let logoY=52;
-  if(logo){ const li=await loadImg(logo); if(li){ try{ doc.addImage(li,"PNG",M,logoY,36,18,undefined,"FAST"); logoY+=26; }catch(e){} } }
+  // ── PAGE FOOTER ─────────────────────────────────────────────────────────────
+  const drawFooter=()=>{
+    doc.setDrawColor(210,215,230); doc.setLineWidth(0.3);
+    doc.line(M,H-14,W-M,H-14); doc.setLineWidth(0.2);
+    doc.setFont("helvetica","normal"); doc.setFontSize(7);
+    setRGB(...MGRAY);
+    doc.text(`\u00a9 ${new Date().getFullYear()} ${company||"SLV Global"}. All rights reserved.`, M, H-8);
+    doc.text("Document Ref: CAT-2025-V1", W-M, H-8, {align:"right"});
+  };
 
-  // company name
-  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(32);
-  doc.text(company||"SLV Global",M,logoY+14);
-  // tagline
-  doc.setFont("helvetica","normal"); doc.setFontSize(13);
-  doc.setTextColor(180,180,200);
-  doc.text(tagline||"Premium Bathroom Mirrors",M,logoY+26);
+  // ── PRE-CALCULATE PAGES ─────────────────────────────────────────────────────
+  const PER_PAGE = 3;
+  const totalPages = Math.ceil(products.length / PER_PAGE);
+  // row height: image 55mm tall + 8mm gap above + 12mm gap below = 75mm per product row
+  // 3 rows × 75 = 225mm; header ~35mm + footer ~18mm = 253mm < 297mm ✓
+  const ROW_H = 72;
+  const CONTENT_TOP = 36;   // y where first product row starts
+  const IMG_W = 58, IMG_H = 55;
 
-  // big accent line
-  doc.setFillColor(ar,ag,ab); doc.rect(M,logoY+34,40,1.5,"F");
+  for(let pg=0;pg<totalPages;pg++){
+    if(pg>0) doc.addPage();
+    drawHeader(pg+1, totalPages);
+    drawFooter();
 
-  // stats
-  const cats=[...new Set(products.map(p=>p.category))];
-  const statY=logoY+56;
-  [[products.length,"Products"],[cats.length,"Categories"]].forEach(([v,l],i)=>{
-    const sx=M+i*55;
-    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(28);
-    doc.text(String(v),sx,statY);
-    doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(150,150,180);
-    doc.text(l,sx,statY+8);
-  });
+    const slice=products.slice(pg*PER_PAGE, pg*PER_PAGE+PER_PAGE);
+    for(let ri=0;ri<slice.length;ri++){
+      const p=slice[ri];
+      const rowY = CONTENT_TOP + ri*ROW_H;
 
-  // preview grid — first 4 product images tiled bottom half
-  const imgs4=products.slice(0,4);
-  if(imgs4.length>0){
-    const GY=H/2+10, GH=H/2-30, GW=(W-M*2-6)/2;
-    for(let i=0;i<Math.min(imgs4.length,4);i++){
-      const img=await loadImg(imgs4[i].images?.[0]);
-      const gx=M+(i%2)*(GW+6), gy=GY+Math.floor(i/2)*(GH/2+4);
-      doc.setFillColor(30,30,50); doc.roundedRect(gx,gy,GW,GH/2-2,3,3,"F");
-      if(img){ doc.saveGraphicsState(); doc.roundedRect(gx,gy,GW,GH/2-2,3,3,"S"); fillImg(img,gx,gy,GW,GH/2-2); doc.restoreGraphicsState(); }
-    }
-  }
+      // ── Product image (left) ──
+      const img = await loadImg(p.images?.[0]);
+      fillRGB(235,235,240); doc.roundedRect(M, rowY, IMG_W, IMG_H, 3,3,"F");
+      if(img) coverImg(img, M, rowY, IMG_W, IMG_H);
 
-  // bottom strip
-  doc.setFillColor(ar,ag,ab); doc.rect(0,H-12,W,12,"F");
-  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7);
-  doc.text(company||"SLV Global",M,H-4.5);
-  doc.setFont("helvetica","normal"); doc.text("Confidential · Not for redistribution",W-M,H-4.5,{align:"right"});
+      // ── Right column ──
+      const RX = M + IMG_W + 10;   // right content x
+      const RW = W - RX - M;        // right content width
+      let ry = rowY + 1;
 
-  // ── ONE PRODUCT PER PAGE ────────────────────────────────────────────────────
-  for(let pi=0;pi<products.length;pi++){
-    const p=products[pi];
-    doc.addPage();
+      // Product name
+      doc.setFont("helvetica","bold"); doc.setFontSize(15);
+      setRGB(...NAVY);
+      const nameLines = doc.splitTextToSize(p.name||"Untitled", RW);
+      nameLines.slice(0,2).forEach((l,i)=>doc.text(l,RX,ry+9+i*8));
+      ry += Math.min(nameLines.length,2)*8 + 10;
 
-    // ── Full-bleed image top half ──
-    const IMG_H=130;
-    doc.setFillColor(230,230,238); doc.rect(0,0,W,IMG_H,"F");
-    const img=await loadImg(p.images?.[0]);
-    if(img) fillImg(img,0,0,W,IMG_H);
+      // Description (2–3 lines)
+      if(p.description){
+        doc.setFont("helvetica","normal"); doc.setFontSize(8);
+        setRGB(80,85,100);
+        const dl=doc.splitTextToSize(p.description, RW);
+        dl.slice(0,3).forEach((l,i)=>doc.text(l,RX,ry+i*4.8));
+        ry += Math.min(dl.length,3)*4.8 + 6;
+      } else { ry += 4; }
 
-    // dark gradient overlay at bottom of image (so badges are readable)
-    doc.setFillColor(0,0,0); doc.setGState(new doc.GState({opacity:0.35}));
-    doc.rect(0,IMG_H-20,W,20,"F"); doc.setGState(new doc.GState({opacity:1}));
+      // Spec row — 3 boxes with top label + value
+      const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLOR",v:p.colour||"—"},{l:"FINISH",v:getFinish(p)||"—"}];
+      const SW=(RW-4)/3, SH=16;
+      fillRGB(248,249,252); doc.rect(RX,ry,RW,SH,"F");
+      doc.setDrawColor(220,225,235); doc.setLineWidth(0.2);
+      doc.rect(RX,ry,RW,SH,"S");
+      specs.forEach((sp,si)=>{
+        const sx=RX+si*SW+(si>0?2:0);
+        if(si>0){ doc.setDrawColor(220,225,235); doc.line(sx,ry+2,sx,ry+SH-2); }
+        doc.setFont("helvetica","bold"); doc.setFontSize(5.5);
+        setRGB(...BLUE); doc.text(sp.l, sx+(si===0?4:5), ry+5.5);
+        doc.setFont("helvetica","bold"); doc.setFontSize(9);
+        setRGB(...NAVY);
+        const vl=doc.splitTextToSize(sp.v, SW-6);
+        doc.text(vl[0]||sp.v, sx+(si===0?4:5), ry+12);
+      });
+      ry += SH + 5;
 
-    // stock badge — top left
-    const [sr,sg,sb]=rgb(STOCK_C[p.stock]||"#888");
-    doc.setFillColor(sr,sg,sb); doc.roundedRect(M,M,32,8,3,3,"F");
-    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(6);
-    // dot
-    doc.setFillColor(255,255,255); doc.circle(M+4,M+4,1.5,"F");
-    doc.text((p.stock||"In Stock").toUpperCase(),M+8,M+5.2);
-
-    // price — bottom right of image
-    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(22);
-    doc.text(fmtPrice(p.price),W-M,IMG_H-6,{align:"right"});
-    if(p.sku){
-      doc.setFont("helvetica","normal"); doc.setFontSize(7); doc.setTextColor(220,220,220);
-      doc.text("SKU: "+p.sku,W-M,IMG_H-1,{align:"right"});
-    }
-
-    // thumbnail strip if multiple images
-    const extraImgs=p.images?.slice(1,4)||[];
-    let contentY=IMG_H+10;
-    if(extraImgs.length>0){
-      for(let ti=0;ti<extraImgs.length;ti++){
-        const ti_img=await loadImg(extraImgs[ti]);
-        const tx2=M+ti*(18+4), tw2=18, th2=14;
-        doc.setFillColor(220,220,232); doc.roundedRect(tx2,IMG_H+2,tw2,th2,2,2,"F");
-        if(ti_img) fillImg(ti_img,tx2,IMG_H+2,tw2,th2);
-      }
-      contentY=IMG_H+20;
-    }
-
-    // ── Category label ──
-    doc.setFont("helvetica","bold"); doc.setFontSize(7.5);
-    doc.setTextColor(ar,ag,ab);
-    doc.text((p.category||"").toUpperCase(),M,contentY);
-    // letter-spacing simulation
-    contentY+=7;
-
-    // ── Product name ──
-    doc.setFont("helvetica","bold"); doc.setFontSize(22);
-    doc.setTextColor(15,15,30);
-    const nameLines=doc.splitTextToSize(p.name||"Untitled",W-M*2);
-    nameLines.slice(0,2).forEach((l,i)=>doc.text(l,M,contentY+i*10));
-    contentY+=nameLines.slice(0,2).length*10+8;
-
-    // ── Spec boxes — 3 columns ──
-    const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLOUR",v:p.colour||"—"},{l:"FINISH",v:getFinish(p)||"—"}];
-    const bw=(W-M*2-8)/3, bh=18;
-    specs.forEach((sp,i)=>{
-      const bx=M+i*(bw+4);
-      doc.setFillColor(246,246,250); doc.roundedRect(bx,contentY,bw,bh,3,3,"F");
-      doc.setFont("helvetica","bold"); doc.setFontSize(5.5); doc.setTextColor(ar,ag,ab);
-      doc.text(sp.l,bx+4,contentY+5.5);
-      doc.setFont("helvetica","bold"); doc.setFontSize(9); doc.setTextColor(15,15,30);
-      const vlines=doc.splitTextToSize(sp.v,bw-8);
-      vlines.slice(0,2).forEach((vl,vi)=>doc.text(vl,bx+4,contentY+11+vi*5));
-    });
-    contentY+=bh+10;
-
-    // ── Description with left accent bar ──
-    if(p.description){
-      doc.setFillColor(ar,ag,ab); doc.rect(M,contentY,1.5,40,"F"); // accent bar
-      doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(50,50,70);
-      const dlines=doc.splitTextToSize(p.description,W-M*2-8);
-      dlines.slice(0,6).forEach((l,i)=>doc.text(l,M+6,contentY+5+i*5.5));
-      contentY+=Math.min(dlines.length,6)*5.5+16;
-    }
-
-    // ── Features checklist ──
-    if(p.features){
-      const feats=p.features.split(/[,;]+/).map(f=>f.trim()).filter(Boolean).slice(0,6);
-      if(feats.length>0){
-        doc.setFont("helvetica","bold"); doc.setFontSize(7); doc.setTextColor(ar,ag,ab);
-        doc.text("KEY FEATURES",M,contentY); contentY+=7;
-        feats.forEach(f=>{
-          // checkbox circle
-          doc.setFillColor(ar,ag,ab); doc.setGState(new doc.GState({opacity:0.12}));
-          doc.circle(M+3,contentY-1.5,3,"F"); doc.setGState(new doc.GState({opacity:1}));
-          doc.setFillColor(ar,ag,ab); doc.circle(M+3,contentY-1.5,1.5,"F");
-          // checkmark
-          doc.setDrawColor(255,255,255); doc.setLineWidth(0.6);
-          doc.line(M+1.8,contentY-1.5,M+2.8,contentY-0.5); doc.line(M+2.8,contentY-0.5,M+4.4,contentY-2.5);
-          doc.setLineWidth(0.2);
-          doc.setFont("helvetica","normal"); doc.setFontSize(8.5); doc.setTextColor(25,25,45);
-          doc.text(f,M+8,contentY); contentY+=7;
+      // Features — 2 column dot list
+      if(p.features){
+        const feats=p.features.split(/[,;]+/).map(f=>f.trim()).filter(Boolean).slice(0,6);
+        const col2 = Math.ceil(feats.length/2);
+        feats.forEach((f,fi)=>{
+          const col = fi < col2 ? 0 : 1;
+          const fx = col===0 ? RX : RX+RW/2;
+          const fy = ry + (fi < col2 ? fi : fi-col2)*5.5;
+          // blue dot
+          fillRGB(...BLUE); doc.circle(fx+1.5, fy-1, 1.5,"F");
+          doc.setFont("helvetica","normal"); doc.setFontSize(8); setRGB(...NAVY);
+          doc.text(f, fx+5.5, fy);
         });
       }
-    }
 
-    // ── Footer ──
-    doc.setFillColor(ar,ag,ab); doc.rect(0,H-10,W,10,"F");
-    doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(7);
-    doc.text(company||"SLV Global",M,H-3.5);
-    doc.setFont("helvetica","normal");
-    doc.text(`${pi+1} of ${products.length}`,W/2,H-3.5,{align:"center"});
-    doc.text(tagline||"Premium Bathroom Mirrors",W-M,H-3.5,{align:"right"});
+      // Price — bottom right of image
+      doc.setFont("helvetica","bold"); doc.setFontSize(13);
+      setRGB(...BLUE);
+      doc.text(fmtPrice(p.price), M+IMG_W-2, rowY+IMG_H+5, {align:"right"});
+      if(p.sku){
+        doc.setFont("helvetica","normal"); doc.setFontSize(6.5); setRGB(...MGRAY);
+        doc.text("SKU: "+p.sku, M, rowY+IMG_H+5);
+      }
+
+      // Separator line between products (not after last)
+      if(ri < slice.length-1){
+        doc.setDrawColor(220,225,235); doc.setLineWidth(0.3);
+        doc.line(M, rowY+ROW_H-2, W-M, rowY+ROW_H-2); doc.setLineWidth(0.2);
+      }
+    }
   }
 
   doc.save(`${(company||"SLV-Global").replace(/\s+/g,"-")}-Catalogue.pdf`);
@@ -775,7 +744,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.6 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.7 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
