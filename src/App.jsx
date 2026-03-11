@@ -271,13 +271,28 @@ async function generatePDF({ products, company, tagline, logo }) {
 
       // ── Name (left) + Price (right) on same baseline ──
       const nameY = ry + 9;
-      // Price — right-aligned. jsPDF helvetica can't render ₹ glyph, use "INR" prefix
-      const rawPrice = (p.price||"").toString().replace(/[₹\s]/g,"").trim();
-      const priceStr = rawPrice ? `INR ${rawPrice}` : "—";
+      // ₹ glyph via canvas (jsPDF helvetica can't render it natively)
+      const rawPrice = (p.price||"").toString().replace(/[₹\s,]/g,"").trim();
+      const priceNum = rawPrice || "—";
+      // Draw "₹" as tiny canvas image + number as text
+      const rCanvas = document.createElement("canvas");
+      const fs = 13; // font-size px for canvas
+      rCanvas.width=fs; rCanvas.height=fs*1.4;
+      const rCtx = rCanvas.getContext("2d");
+      rCtx.fillStyle="#1E50C8"; rCtx.font=`bold ${fs}px Arial`;
+      rCtx.fillText("₹",0,fs);
+      const rDataUrl = rCanvas.toDataURL("image/png");
+      // measure number text width at PDF font size 15
       doc.setFont("helvetica","bold"); doc.setFontSize(15);
       setRGB(...BLUE);
-      const priceW = doc.getTextWidth(priceStr);
-      doc.text(priceStr, RX+RW, nameY, {align:"right"});
+      const numW = doc.getTextWidth(priceNum);
+      const rupeePxMm = 4.2; // ~canvas glyph width in mm at 15pt
+      const totalPriceW = rupeePxMm + 1 + numW;
+      // place ₹ image then number
+      const priceX = RX+RW - totalPriceW;
+      try{ doc.addImage(rDataUrl,"PNG", priceX, nameY-4, rupeePxMm, rupeePxMm*1.4); }catch(e){}
+      doc.text(priceNum, priceX+rupeePxMm+1, nameY);
+      const priceW = totalPriceW;
       // Product name — constrained so it doesn't overlap price
       const nameMaxW = RW - priceW - 6;
       doc.setFont("helvetica","bold"); doc.setFontSize(15);
@@ -344,65 +359,93 @@ async function generatePDF({ products, company, tagline, logo }) {
 }
 
 // ── PIN Login ─────────────────────────────────────────────────────────────────
-function PinScreen({ onUnlock }) {
-  const [pin, setPin] = useState("");
+function PinScreen({ onUnlock, logo, company }) {
+  const [pin, setPin]     = useState("");
   const [shake, setShake] = useState(false);
-  const [dots, setDots] = useState([false,false,false,false]);
   const CORRECT = import.meta.env.VITE_APP_PIN || "1234";
 
   const press = d => {
     if(pin.length>=4) return;
     const next = pin+d;
-    setDots((_,i)=>i<next.length);
     setPin(next);
     if(next.length===4){
-      if(next===CORRECT){
-        setTimeout(()=>onUnlock(),200);
-      } else {
-        setShake(true);
-        setTimeout(()=>{ setPin(""); setDots([false,false,false,false]); setShake(false); },600);
-      }
+      if(next===CORRECT){ setTimeout(()=>onUnlock(),200); }
+      else { setShake(true); setTimeout(()=>{ setPin(""); setShake(false); },600); }
     }
   };
-
-  const del = () => {
-    const next=pin.slice(0,-1);
-    setPin(next);
-    setDots((_,i)=>i<next.length);
-  };
-
-  const keys=[["1","2","3"],["4","5","6"],["7","8","9"],["",  "0","⌫"]];
+  const del = () => setPin(p=>p.slice(0,-1));
+  const keys=[["1","2","3"],["4","5","6"],["7","8","9"],["","0","⌫"]];
 
   return (
-    <div style={{ height:"100dvh",background:"#5B52E8",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",fontFamily:"Inter,system-ui,sans-serif" }}>
-      <style>{`@keyframes spin{to{transform:rotate(360deg)}} @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}} *{box-sizing:border-box}`}</style>
-      {/* Logo / Title */}
-      <div style={{ marginBottom:48,textAlign:"center" }}>
-        <div style={{ fontSize:40,marginBottom:8 }}>🪞</div>
-        <div style={{ fontSize:26,fontWeight:800,color:"#fff",letterSpacing:-.5 }}>SLV Global</div>
-        <div style={{ fontSize:13,color:"rgba(255,255,255,.6)",marginTop:4 }}>Enter PIN to continue</div>
+    <div style={{height:"100dvh",fontFamily:"Inter,system-ui,sans-serif",display:"flex",flexDirection:"column",position:"relative",overflow:"hidden",background:"#0E0C2A"}}>
+      <style>{`
+        @keyframes shake{0%,100%{transform:translateX(0)}20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+        @keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+        @keyframes pulse{0%,100%{opacity:.5;transform:scale(1)}50%{opacity:.9;transform:scale(1.08)}}
+        *{box-sizing:border-box}
+      `}</style>
+
+      {/* Deep background gradient */}
+      <div style={{position:"absolute",inset:0,background:"radial-gradient(ellipse 80% 60% at 50% 0%,#3B2FA0 0%,#1A1648 45%,#0E0C2A 100%)"}}/>
+
+      {/* Decorative glow rings */}
+      <div style={{position:"absolute",top:"-8%",left:"50%",transform:"translateX(-50%)",width:340,height:340,borderRadius:"50%",border:"1px solid rgba(139,92,246,.18)",pointerEvents:"none"}}/>
+      <div style={{position:"absolute",top:"-4%",left:"50%",transform:"translateX(-50%)",width:220,height:220,borderRadius:"50%",border:"1px solid rgba(139,92,246,.12)",pointerEvents:"none"}}/>
+
+      {/* Top brand section */}
+      <div style={{position:"relative",flex:"0 0 auto",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",paddingTop:"14vh",paddingBottom:0,animation:"fadeUp .6s ease both"}}>
+        {/* Logo card */}
+        <div style={{width:96,height:96,borderRadius:24,background:"rgba(255,255,255,.08)",backdropFilter:"blur(12px)",border:"1px solid rgba(255,255,255,.15)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:20,boxShadow:"0 8px 40px rgba(91,82,232,.4)"}}>
+          {logo
+            ? <img src={logo} alt="logo" style={{width:72,height:72,objectFit:"contain",borderRadius:12}}/>
+            : <span style={{fontSize:40}}>🪞</span>
+          }
+        </div>
+        <div style={{fontSize:22,fontWeight:800,color:"#fff",letterSpacing:-.3,marginBottom:4}}>{company||"SLV Global"}</div>
+        <div style={{fontSize:12,color:"rgba(255,255,255,.45)",letterSpacing:.6,textTransform:"uppercase"}}>Catalogue Manager</div>
       </div>
 
-      {/* Dots */}
-      <div style={{ display:"flex",gap:16,marginBottom:44,animation:shake?"shake .5s ease":"none" }}>
-        {[0,1,2,3].map(i=>(
-          <div key={i} style={{ width:14,height:14,borderRadius:"50%",background:pin.length>i?"#fff":"rgba(255,255,255,.3)",transition:"background .15s",border:"2px solid rgba(255,255,255,.5)" }}/>
-        ))}
+      {/* PIN dots */}
+      <div style={{position:"relative",display:"flex",flexDirection:"column",alignItems:"center",flex:1,justifyContent:"center",gap:0}}>
+        <div style={{fontSize:12,color:"rgba(255,255,255,.4)",letterSpacing:1,textTransform:"uppercase",marginBottom:20}}>Enter PIN</div>
+        <div style={{display:"flex",gap:18,animation:shake?"shake .5s ease":"none",marginBottom:0}}>
+          {[0,1,2,3].map(i=>(
+            <div key={i} style={{
+              width:13,height:13,borderRadius:"50%",
+              background:pin.length>i?"#A78BFA":"transparent",
+              border:"2px solid",
+              borderColor:pin.length>i?"#A78BFA":"rgba(255,255,255,.3)",
+              transition:"all .15s",
+              boxShadow:pin.length>i?"0 0 10px rgba(167,139,250,.7)":"none"
+            }}/>
+          ))}
+        </div>
       </div>
 
       {/* Keypad */}
-      <div style={{ display:"grid",gridTemplateColumns:"repeat(3,72px)",gap:14 }}>
-        {keys.flat().map((k,i)=>{
-          if(k==="") return <div key={i}/>;
-          const isDel=k==="⌫";
-          return (
-            <button key={i} onClick={()=>isDel?del():press(k)} style={{ width:72,height:72,borderRadius:"50%",border:"none",cursor:"pointer",background:isDel?"rgba(255,255,255,.08)":"rgba(255,255,255,.15)",color:"#fff",fontSize:isDel?20:24,fontWeight:isDel?400:600,fontFamily:"inherit",transition:"background .15s,transform .1s",WebkitTapHighlightColor:"transparent" }}
-              onTouchStart={e=>e.currentTarget.style.background=isDel?"rgba(255,255,255,.18)":"rgba(255,255,255,.3)"}
-              onTouchEnd={e=>e.currentTarget.style.background=isDel?"rgba(255,255,255,.08)":"rgba(255,255,255,.15)"}>
-              {k}
-            </button>
-          );
-        })}
+      <div style={{position:"relative",display:"flex",justifyContent:"center",paddingBottom:"8vh",animation:"fadeUp .7s .1s ease both",opacity:0,animationFillMode:"forwards"}}>
+        <div style={{display:"grid",gridTemplateColumns:"repeat(3,76px)",gap:12}}>
+          {keys.flat().map((k,i)=>{
+            if(k==="") return <div key={i}/>;
+            const isDel=k==="⌫";
+            return (
+              <button key={i} onClick={()=>isDel?del():press(k)}
+                style={{width:76,height:76,borderRadius:"50%",border:"1px solid",
+                  borderColor:isDel?"rgba(255,255,255,.08)":"rgba(255,255,255,.12)",
+                  cursor:"pointer",
+                  background:isDel?"rgba(255,255,255,.04)":"rgba(255,255,255,.08)",
+                  backdropFilter:"blur(8px)",
+                  color:"#fff",fontSize:isDel?20:26,fontWeight:isDel?400:500,
+                  fontFamily:"inherit",WebkitTapHighlightColor:"transparent",
+                  transition:"background .12s,transform .1s",
+                  boxShadow:"0 2px 12px rgba(0,0,0,.2)"}}
+                onTouchStart={e=>{e.currentTarget.style.background="rgba(167,139,250,.25)";e.currentTarget.style.transform="scale(.94)";}}
+                onTouchEnd={e=>{e.currentTarget.style.background=isDel?"rgba(255,255,255,.04)":"rgba(255,255,255,.08)";e.currentTarget.style.transform="scale(1)";}}>
+                {k}
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
@@ -891,7 +934,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.0.9 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.0 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
@@ -1035,7 +1078,7 @@ export default function App() {
   // PIN gate
   if(!unlocked) return (
     <ThemeCtx.Provider value={C}>
-      <PinScreen onUnlock={()=>setUnlocked(true)}/>
+      <PinScreen onUnlock={()=>setUnlocked(true)} logo={logo} company={company}/>
     </ThemeCtx.Provider>
   );
 
