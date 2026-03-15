@@ -525,12 +525,20 @@ function BottomNav({active,onNav}){
 }
 
 // ── Dashboard ─────────────────────────────────────────────────────────────────
-function DashboardScreen({products,onNav}){
+function DashboardScreen({products,onNav,isDemo}){
   const C=useT();
   const cats=[...new Set(products.map(p=>p.category))];
   const cols=cats.map(cat=>({id:cat,name:cat,count:products.filter(p=>p.category===cat).length,cover:products.find(p=>p.category===cat&&p.images?.[0])?.images?.[0]||null}));
   return (
-    <div style={{flex:1,overflowY:"auto",paddingBottom:80}}>
+    <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
+      {isDemo&&<div style={{background:"linear-gradient(90deg,#F59E0B,#F97316)",padding:"10px 20px",display:"flex",alignItems:"center",gap:8,flexShrink:0}}>
+        <span style={{fontSize:14}}>🧪</span>
+        <div style={{flex:1}}>
+          <div style={{fontSize:12,fontWeight:700,color:"#fff"}}>DEMO MODE</div>
+          <div style={{fontSize:11,color:"rgba(255,255,255,.85)"}}>Data stored locally · Max 4 products · Share & AI disabled</div>
+        </div>
+      </div>}
+      <div style={{flex:1,overflowY:"auto",paddingBottom:80}}>
       <div style={{background:C.surface,borderBottom:`1px solid ${C.border}`,padding:"18px 20px 16px",boxShadow:C.shadow}}>
         <div style={{fontSize:24,fontWeight:800,color:C.text,letterSpacing:-.4}}>SLV Global</div>
         <div style={{fontSize:13,color:C.textMuted,marginTop:2}}>Mirror Catalogue Builder</div>
@@ -579,12 +587,13 @@ function DashboardScreen({products,onNav}){
       <button onClick={()=>onNav("add-product")} style={{position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90}}>
         <Ic n="plus" s={24} c="#fff"/>
       </button>
+      </div>
     </div>
   );
 }
 
 // ── Catalogue Screen ──────────────────────────────────────────────────────────
-function CatalogueScreen({products,onBack,onEdit,onAdd,onDelete}){
+function CatalogueScreen({products,onBack,onEdit,onAdd,onDelete,isDemo,demoMax}){
   const C=useT(); const [q,setQ]=useState(""); const [chip,setChip]=useState("All");
   const chips=["All","Wall","Floor","Vanity","LED"];
   const filtered=products.filter(p=>{ const s=q.toLowerCase(); return (!s||p.name?.toLowerCase().includes(s)||p.size?.toLowerCase().includes(s)||p.colour?.toLowerCase().includes(s))&&(chip==="All"||p.category?.toLowerCase().includes(chip.toLowerCase())); });
@@ -621,13 +630,18 @@ function CatalogueScreen({products,onBack,onEdit,onAdd,onDelete}){
           </div>
         )}
       </div>
-      <button onClick={onAdd} style={{position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90}}><Ic n="plus" s={24} c="#fff"/></button>
+      {isDemo&&products.length>=demoMax
+        ? <div style={{position:"fixed",right:16,bottom:90,background:"#F59E0B",borderRadius:20,padding:"10px 16px",zIndex:90,display:"flex",alignItems:"center",gap:6,boxShadow:"0 4px 16px rgba(245,158,11,.4)"}}>
+            <span style={{fontSize:12,fontWeight:700,color:"#fff"}}>Demo limit: {demoMax}/{demoMax} products</span>
+          </div>
+        : <button onClick={onAdd} style={{position:"fixed",right:20,bottom:90,width:56,height:56,borderRadius:"50%",background:C.accent,border:"none",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",boxShadow:`0 4px 20px ${C.accent}55`,zIndex:90}}><Ic n="plus" s={24} c="#fff"/></button>
+      }
     </div>
   );
 }
 
 // ── Edit Mirror ───────────────────────────────────────────────────────────────
-function EditMirrorScreen({product,onBack,onSave,saving}){
+function EditMirrorScreen({product,onBack,onSave,saving,isDemo}){
   const C=useT();
   const empty={name:"",category:CATEGORIES[0],size:SIZE_OPTS[3],colour:COLOURS[0],price:"",description:"",tags:"",images:[],framefinish:FINISHES[0],stock:"In Stock",sku:"",features:""};
   const [form,setForm]=useState(product?{...empty,...product,tags:product.tags?.join(", ")||"",images:product.images||[],framefinish:product.framefinish||product.frameFinish||FINISHES[0]}:empty);
@@ -701,9 +715,16 @@ function EditMirrorScreen({product,onBack,onSave,saving}){
           <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><Ic n="ai" s={17} c={C.accent}/><span style={{fontWeight:700,color:C.text,fontSize:14}}>AI Description Writer</span></div>
           <div style={{fontSize:12,color:C.textSec,marginBottom:12,lineHeight:1.6}}>Uses name, size, colour, frame finish & features to write a description.</div>
           {aiErr&&<div style={{fontSize:12,color:C.danger,marginBottom:8}}>{aiErr}</div>}
-          <button onClick={genDesc} disabled={aiLoad||!form.name} style={{width:"100%",padding:"12px",background:(!form.name||aiLoad)?C.border:C.accent,border:"none",borderRadius:12,cursor:(!form.name||aiLoad)?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8,transition:"background .2s"}}>
-            {aiLoad?<><Spinner size={16}/> Generating…</>:"Generate AI Description"}
-          </button>
+          {isDemo
+            ? <div style={{width:"100%",padding:"12px",background:C.border,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",gap:8,opacity:.6}}>
+                <Ic n="ai" s={16} c={C.textMuted}/>
+                <span style={{fontSize:13,color:C.textMuted,fontWeight:600}}>AI Description — not available in demo</span>
+                <span style={{fontSize:10,fontWeight:700,background:"#F59E0B20",color:"#F59E0B",padding:"2px 7px",borderRadius:8}}>DEMO</span>
+              </div>
+            : <button onClick={genDesc} disabled={aiLoad||!form.name} style={{width:"100%",padding:"12px",background:(!form.name||aiLoad)?C.border:C.accent,border:"none",borderRadius:12,cursor:(!form.name||aiLoad)?"not-allowed":"pointer",color:"#fff",fontSize:14,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:8,transition:"background .2s"}}>
+                {aiLoad?<><Spinner size={16}/> Generating…</>:"Generate AI Description"}
+              </button>
+          }
         </div>
         <div style={{marginBottom:16}}><label style={lbl}>Description <span style={{color:C.textMuted,fontWeight:400}}>(optional)</span></label><textarea value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} placeholder="Leave blank or generate with AI…" rows={4} style={{...inp,resize:"vertical",lineHeight:1.6}}/></div>
         <div style={{marginBottom:16}}><label style={lbl}>Tags <span style={{color:C.textMuted,fontWeight:400}}>(optional, comma-separated)</span></label><input value={form.tags} onChange={e=>setForm(f=>({...f,tags:e.target.value.replace(/[<>"]/g,"").slice(0,200)}))} placeholder="Best Seller, LED, New" style={inp}/></div>
@@ -964,7 +985,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.3 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.5 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
@@ -977,7 +998,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
 }
 
 // ── Preview Screen — live catalogue view + action sheet ───────────────────────
-function PreviewScreen({products,company,tagline,logo,exporting,onExportPDF}){
+function PreviewScreen({products,company,tagline,logo,exporting,onExportPDF,isDemo}){
   const C=useT();
   const [sheet,setSheet]=useState(null);
 
@@ -1031,7 +1052,14 @@ function PreviewScreen({products,company,tagline,logo,exporting,onExportPDF}){
           <div style={{position:"fixed",bottom:0,left:0,right:0,background:C.surface,borderRadius:"24px 24px 0 0",padding:"8px 20px 40px",zIndex:201,boxShadow:"0 -8px 48px rgba(0,0,0,.22)"}}>
             <div style={{width:40,height:4,borderRadius:2,background:C.border,margin:"12px auto 24px"}}/>
             <div style={{fontSize:13,fontWeight:700,color:C.textMuted,letterSpacing:.8,marginBottom:4}}>SHARE CATALOGUE</div>
-            <Row icon="share" label="Share Link" sub="WhatsApp, Email, SMS & more" onClick={shareLink} accent/>
+            {isDemo
+              ? <div style={{display:"flex",alignItems:"center",gap:16,padding:"14px 0",borderBottom:`1px solid ${C.border}`,opacity:.45}}>
+                  <div style={{width:48,height:48,borderRadius:14,background:C.bg,display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="share" s={22} c={C.textSec}/></div>
+                  <div style={{flex:1}}><div style={{fontSize:15,fontWeight:600,color:C.text}}>Share Link</div><div style={{fontSize:12,color:C.textMuted,marginTop:2}}>Not available in demo version</div></div>
+                  <span style={{fontSize:10,fontWeight:700,background:"#F59E0B20",color:"#F59E0B",padding:"3px 8px",borderRadius:10}}>DEMO</span>
+                </div>
+              : <Row icon="share" label="Share Link" sub="WhatsApp, Email, SMS & more" onClick={shareLink} accent/>
+            }
             <Row icon="pdf" label="Download as PDF" sub="A4 format · saves to your device" onClick={async()=>{ setSheet(null); await onExportPDF(); }} accent/>
             <button onClick={()=>setSheet(null)} style={{width:"100%",padding:"15px",marginTop:12,background:C.bg,border:`1px solid ${C.border}`,borderRadius:14,cursor:"pointer",color:C.textSec,fontSize:15,fontWeight:600}}>Cancel</button>
           </div>
@@ -1060,6 +1088,12 @@ export default function App() {
   const logoRef = useRef();
 
   const isShare = typeof window!=="undefined" && new URLSearchParams(window.location.search).get("share")==="1";
+  const isDemo  = typeof window!=="undefined" && (window.location.pathname==="/demo" || new URLSearchParams(window.location.search).get("demo")==="1");
+
+  // ── Demo mode helpers ──
+  const DEMO_KEY  = "slv_demo_products";
+  const DEMO_MAX  = 4;
+  const DEMO_BRAND = { company:"SLV Global", tagline:"Premium Bathroom Mirrors", logo:null };
 
   useEffect(()=>{ const s=localStorage.getItem("slv_dark"); if(s==="1") setDarkMode(true); },[]);
   useEffect(()=>{ localStorage.setItem("slv_dark",darkMode?"1":"0"); },[darkMode]);
@@ -1070,6 +1104,11 @@ export default function App() {
 
   useEffect(()=>{
     (async()=>{
+      if(isDemo){
+        // Demo mode: load from localStorage only, no Supabase
+        try{ const saved=localStorage.getItem(DEMO_KEY); if(saved) setProducts(JSON.parse(saved)); }catch(e){}
+        setLoading(false); return;
+      }
       console.log("Loading data..."); console.log("Supabase URL:",import.meta.env.VITE_SUPABASE_URL||"MISSING"); console.log("Anon key:",import.meta.env.VITE_SUPABASE_ANON_KEY?"SET":"MISSING");
       const [prodsRes,settingsRes]=await Promise.all([
         db.from("products").select("*").order("sort_order",{ascending:true}).order("created_at",{ascending:true}),
@@ -1088,13 +1127,36 @@ export default function App() {
 
   const handleSave=async form=>{ if(!form.name?.trim())return; setSaving(true);
     const p={ name:safeName(form.name), category:form.category||CATEGORIES[0], size:form.size||SIZE_OPTS[3], colour:form.colour||COLOURS[0], price:onlyNums(form.price), description:safeText(form.description||""), tags:(form.tags||"").split(",").map(t=>safeTags(t)).filter(Boolean).slice(0,10), images:(form.images||[]).slice(0,3), framefinish:form.framefinish||FINISHES[0], stock:STOCK_OPTS.includes(form.stock)?form.stock:"In Stock", sku:safeShort(form.sku||""), features:safeShort(form.features||"") };
+    if(isDemo){
+      // Demo: save to localStorage only
+      let updated;
+      if(editProduct){ updated=products.map(x=>x.id===editProduct.id?{...x,...p}:x); }
+      else {
+        if(products.length>=DEMO_MAX){ alert("Demo limit reached\n\nOnly "+DEMO_MAX+" products allowed in the demo version."); setSaving(false); return; }
+        updated=[...products,{...p,id:"demo_"+Date.now(),sort_order:products.length,created_at:new Date().toISOString()}];
+      }
+      setProducts(updated);
+      try{ localStorage.setItem(DEMO_KEY,JSON.stringify(updated)); }catch(e){}
+      setSaving(false); setEditProduct(null); setScreen("catalogues"); return;
+    }
     console.log("Saving product:",p.name,"edit:",!!editProduct);
     if(editProduct){ const {data,error}=await db.from("products").update(p).eq("id",editProduct.id).select().single(); if(error){console.error("UPDATE FAILED:",error.message,error);alert("Save failed: "+error.message);}else{console.log("UPDATE OK:",data);if(data)setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x));} }
     else { const {data,error}=await db.from("products").insert({...p,sort_order:products.length}).select().single(); if(error){console.error("INSERT FAILED:",error.message,error);alert("Save failed: "+error.message);}else{console.log("INSERT OK:",data);if(data)setProducts(ps=>[...ps,data]);} }
     setSaving(false); setEditProduct(null); setScreen("catalogues");
   };
 
-  const handleDelete=async id=>{ if(!window.confirm("Delete this mirror?"))return; const {error}=await db.from("products").delete().eq("id",id); if(error){console.error("DELETE FAILED:",error.message);alert("Delete failed: "+error.message);}else setProducts(ps=>ps.filter(p=>p.id!==id)); };
+  const handleDelete=async id=>{
+    if(!window.confirm("Delete this mirror?")) return;
+    if(isDemo){
+      const updated=products.filter(p=>p.id!==id);
+      setProducts(updated);
+      try{ localStorage.setItem(DEMO_KEY,JSON.stringify(updated)); }catch(e){}
+      return;
+    }
+    const {error}=await db.from("products").delete().eq("id",id);
+    if(error){console.error("DELETE FAILED:",error.message);alert("Delete failed: "+error.message);}
+    else setProducts(ps=>ps.filter(p=>p.id!==id));
+  };
 
   const saveBrand=async()=>{ setSavingBrand(true); const {error}=await db.from("settings").upsert({key:"brand",value:{company,tagline,logo}}); if(error){console.error("BRAND SAVE FAILED:",error.message);alert("Save failed: "+error.message);}else alert("Brand settings saved!"); setSavingBrand(false); };
 
@@ -1105,8 +1167,8 @@ export default function App() {
   // Public share view — no PIN needed
   if(isShare) return <ShareCatalogueView products={products} company={company} tagline={tagline} logo={logo}/>;
 
-  // PIN gate
-  if(!unlocked) return (
+  // PIN gate — skipped in demo mode
+  if(!unlocked && !isDemo) return (
     <ThemeCtx.Provider value={C}>
       <PinScreen onUnlock={()=>setUnlocked(true)} logo={logo} company={company}/>
     </ThemeCtx.Provider>
@@ -1124,11 +1186,11 @@ export default function App() {
         ):(
           <>
             <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
-              {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)}/>}
-              {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd} onDelete={handleDelete}/>}
-              {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} exporting={exporting} onExportPDF={async()=>{ setExporting(true); await generatePDF({products,company,tagline,logo}); setExporting(false); }}/>}
-              {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode} onLogout={handleLogout}/>}
-              {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("catalogues");}} onSave={handleSave} saving={saving}/>}
+              {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)} isDemo={isDemo}/>}
+              {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd} onDelete={handleDelete} isDemo={isDemo} demoMax={DEMO_MAX}/>}
+              {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} exporting={exporting} isDemo={isDemo} onExportPDF={async()=>{ setExporting(true); await generatePDF({products,company,tagline,logo}); setExporting(false); }}/>}
+              {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode} onLogout={handleLogout} isDemo={isDemo}/>}
+              {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("catalogues");}} onSave={handleSave} saving={saving} isDemo={isDemo}/>}
             </div>
             {!noNav&&<BottomNav active={["dashboard","catalogues","preview","settings"].includes(screen)?screen:"dashboard"} onNav={s=>setScreen(s)}/>}
           </>
