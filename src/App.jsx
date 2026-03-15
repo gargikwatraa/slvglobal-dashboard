@@ -411,7 +411,9 @@ function PinScreen({ onUnlock, logo, company }) {
         <div style={{width:96,height:96,borderRadius:24,background:"rgba(255,255,255,.08)",backdropFilter:"blur(12px)",border:"1px solid rgba(255,255,255,.15)",display:"flex",alignItems:"center",justifyContent:"center",marginBottom:20,boxShadow:"0 8px 40px rgba(91,82,232,.4)"}}>
           {logo
             ? <img src={logo} alt="logo" style={{width:72,height:72,objectFit:"contain",borderRadius:12}}/>
-            : <span style={{fontSize:40}}>🪞</span>
+            : <span style={{fontSize:28,fontWeight:900,color:"#fff",letterSpacing:-1,fontFamily:"Inter,system-ui,sans-serif"}}>
+                {(company||"SLV Global").split(" ").map(w=>w[0]).join("").slice(0,3).toUpperCase()}
+              </span>
           }
         </div>
         <div style={{fontSize:22,fontWeight:800,color:"#fff",letterSpacing:-.3,marginBottom:4}}>{company||"SLV Global"}</div>
@@ -962,7 +964,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.2 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.3 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
