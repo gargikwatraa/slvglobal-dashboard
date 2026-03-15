@@ -259,10 +259,20 @@ async function generatePDF({ products, company, tagline, logo }) {
       const p=slice[ri];
       const rowY = CONTENT_TOP + ri*ROW_H;
 
-      // ── Product image (left) ──
+      // ── Product image (left) — clipped so it never bleeds into next row ──
       const img = await loadImg(p.images?.[0]);
       fillRGB(235,235,240); doc.roundedRect(M, rowY, IMG_W, IMG_H, 3,3,"F");
-      if(img) coverImg(img, M, rowY, IMG_W, IMG_H);
+      if(img){
+        doc.saveGraphicsState();
+        // clip to image box before drawing
+        doc.rect(M, rowY, IMG_W, IMG_H, "S"); // establish path (stroke only, invisible)
+        // draw image contained within box (use contain not cover to avoid bleed)
+        const iw=img.naturalWidth||1,ih=img.naturalHeight||1;
+        const s=Math.min(IMG_W/iw,IMG_H/ih);
+        const dw=iw*s,dh=ih*s;
+        try{ doc.addImage(img,"JPEG",M+(IMG_W-dw)/2,rowY+(IMG_H-dh)/2,dw,dh); }catch(e){}
+        doc.restoreGraphicsState();
+      }
 
       // ── Right column ──
       const RX = M + IMG_W + 10;   // right content x
@@ -271,27 +281,30 @@ async function generatePDF({ products, company, tagline, logo }) {
 
       // ── Name (left) + Price (right) on same baseline ──
       const nameY = ry + 9;
-      // ₹ glyph via canvas (jsPDF helvetica can't render it natively)
+      // ₹ glyph via canvas — render at 2x for crispness then scale down
       const rawPrice = (p.price||"").toString().replace(/[₹\s,]/g,"").trim();
       const priceNum = rawPrice || "—";
-      // Draw "₹" as tiny canvas image + number as text
+      const PFS = 15; // PDF font size pt
+      const CSZ = 28; // canvas px (2× for sharpness)
       const rCanvas = document.createElement("canvas");
-      const fs = 13; // font-size px for canvas
-      rCanvas.width=fs; rCanvas.height=fs*1.4;
+      rCanvas.width = CSZ; rCanvas.height = CSZ;
       const rCtx = rCanvas.getContext("2d");
-      rCtx.fillStyle="#1E50C8"; rCtx.font=`bold ${fs}px Arial`;
-      rCtx.fillText("₹",0,fs);
+      rCtx.clearRect(0,0,CSZ,CSZ);
+      rCtx.fillStyle = "#1E50C8";
+      rCtx.font = `bold ${CSZ-4}px Arial`;
+      rCtx.textBaseline = "middle";
+      rCtx.fillText("₹", 1, CSZ/2);
       const rDataUrl = rCanvas.toDataURL("image/png");
-      // measure number text width at PDF font size 15
-      doc.setFont("helvetica","bold"); doc.setFontSize(15);
-      setRGB(...BLUE);
+      // Size of ₹ image in mm — match cap-height of 15pt helvetica (~4.5mm)
+      const RH = 4.5, RW_img = 4.5;
+      doc.setFont("helvetica","bold"); doc.setFontSize(PFS); setRGB(...BLUE);
       const numW = doc.getTextWidth(priceNum);
-      const rupeePxMm = 4.2; // ~canvas glyph width in mm at 15pt
-      const totalPriceW = rupeePxMm + 1 + numW;
-      // place ₹ image then number
-      const priceX = RX+RW - totalPriceW;
-      try{ doc.addImage(rDataUrl,"PNG", priceX, nameY-4, rupeePxMm, rupeePxMm*1.4); }catch(e){}
-      doc.text(priceNum, priceX+rupeePxMm+1, nameY);
+      const gap = 0.3;
+      const totalPriceW = RW_img + gap + numW;
+      const priceX = RX + RW - totalPriceW;
+      // vertically centre ₹ image on text baseline (baseline is nameY, cap-height ~70% of em)
+      try{ doc.addImage(rDataUrl,"PNG", priceX, nameY - RH*0.85, RW_img, RH); }catch(e){}
+      doc.text(priceNum, priceX + RW_img + gap, nameY);
       const priceW = totalPriceW;
       // Product name — constrained so it doesn't overlap price
       const nameMaxW = RW - priceW - 6;
@@ -618,7 +631,21 @@ function EditMirrorScreen({product,onBack,onSave,saving}){
   const [form,setForm]=useState(product?{...empty,...product,tags:product.tags?.join(", ")||"",images:product.images||[],framefinish:product.framefinish||product.frameFinish||FINISHES[0]}:empty);
   const [aiLoad,setAiLoad]=useState(false); const [aiErr,setAiErr]=useState(""); const fileRef=useRef();
 
-  const handleImgs=async e=>{ const files=[...e.target.files]; if(!files.length)return; const compressed=await Promise.all(files.slice(0,3-form.images.length).map(f=>compressImg(f))); setForm(f=>({...f,images:[...f.images,...compressed]})); e.target.value=""; };
+  const handleImgs=async e=>{
+    const files=[...e.target.files]; if(!files.length)return;
+    const allowed=files.slice(0,3-form.images.length);
+    // Check aspect ratios before compressing
+    const warnings=[];
+    await Promise.all(allowed.map(f=>new Promise(res=>{
+      const url=URL.createObjectURL(f);
+      const im=new Image();
+      im.onload=()=>{ const r=im.naturalWidth/im.naturalHeight; if(r<0.5||r>2.5) warnings.push(f.name); URL.revokeObjectURL(url); res(); };
+      im.src=url;
+    })));
+    if(warnings.length>0) alert("⚠️ Image aspect ratio warning\n\nThe following image(s) are very wide or very tall:\n"+warnings.join("\n")+"\n\nThis may cause cropping/misalignment in the PDF catalogue. Square or portrait images (3:4) work best.");
+    const compressed=await Promise.all(allowed.map(f=>compressImg(f)));
+    setForm(f=>({...f,images:[...f.images,...compressed]})); e.target.value="";
+  };
 
   const genDesc=async()=>{ if(!form.name)return; setAiLoad(true); setAiErr(""); try{ const res=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.name,category:form.category,size:form.size,colour:form.colour,frameFinish:form.framefinish,features:form.features})}); const data=await res.json(); if(data.description) setForm(f=>({...f,description:data.description})); else setAiErr(data.error||"Could not generate."); }catch{ setAiErr("Network error."); } setAiLoad(false); };
 
@@ -780,7 +807,7 @@ function ShareCatalogueView({products,company,tagline,logo}){
   const accent="#5B52E8";
 
   return (
-    <div style={{minHeight:"100vh",background:"#F5F5F7",fontFamily:"Inter,system-ui,sans-serif"}}>
+    <div style={{minHeight:"100vh",background:"#F5F5F7",fontFamily:"Inter,system-ui,sans-serif",overflowY:"auto",WebkitOverflowScrolling:"touch"}}>
       <style>{`@keyframes spin{to{transform:rotate(360deg)}} *{box-sizing:border-box} ::-webkit-scrollbar{width:3px} ::-webkit-scrollbar-thumb{background:#ddd;border-radius:3px}`}</style>
 
       {lightbox&&<Lightbox images={lightbox.images} startIdx={lightbox.startIdx} onClose={()=>setLightbox(null)}/>}
@@ -935,7 +962,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
               Clear Cache &amp; Reload
             </button>
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.1 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.2 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
@@ -991,7 +1018,7 @@ function PreviewScreen({products,company,tagline,logo,exporting,onExportPDF}){
       </div>
 
       {/* Live catalogue preview */}
-      <div style={{flex:1,overflowY:"auto",paddingBottom:80}}>
+      <div style={{flex:1,overflowY:"auto",paddingBottom:80,WebkitOverflowScrolling:"touch"}}>
         <ShareCatalogueView products={products} company={company} tagline={tagline} logo={logo}/>
       </div>
 
