@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, createContext, useContext } from "react";
+import { useState, useRef, useEffect, useCallback, createContext, useContext } from "react";
 import { createClient } from "@supabase/supabase-js";
 
 // ── Supabase ──────────────────────────────────────────────────────────────────
@@ -931,7 +931,7 @@ function ShareCatalogueView({products,company,tagline,logo}){
 }
 
 // ── Settings ──────────────────────────────────────────────────────────────────
-function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload,logoRef,onSaveBrand,savingBrand,darkMode,setDarkMode,onLogout}){
+function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload,logoRef,onSaveBrand,savingBrand,darkMode,setDarkMode,onLogout,isDemo}){
   const C=useT();
   const inp={width:"100%",padding:"12px 14px",borderRadius:12,border:`1px solid ${C.border}`,fontSize:14,outline:"none",background:C.card,color:C.text,boxSizing:"border-box",fontFamily:"inherit"};
   const lbl={fontSize:12,fontWeight:600,color:C.textSec,marginBottom:6,display:"block"};
@@ -976,6 +976,7 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
           <div style={{fontSize:14,fontWeight:700,color:C.text,marginBottom:6}}>About SLV Global</div>
           <div style={{fontSize:13,color:C.textSec,lineHeight:1.7}}>Premium bathroom mirror catalogue builder with AI descriptions and PDF export.</div>
           <div style={{marginTop:10,padding:"10px 12px",background:C.bg,borderRadius:10,border:`1px solid ${C.border}`}}>
+            {!isDemo&&<>
             <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:6}}>
               <span style={{fontSize:11,color:C.textMuted,fontWeight:600}}>DEPLOYED</span>
               <span style={{fontSize:11,color:C.textMuted,fontFamily:"monospace"}}>{new Date(__BUILD_TIME__).toLocaleString("en-IN",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"})}</span>
@@ -984,14 +985,15 @@ function SettingsScreen({company,setCompany,tagline,setTagline,logo,onLogoUpload
             <button onClick={async()=>{ if("serviceWorker" in navigator){ const regs=await navigator.serviceWorker.getRegistrations(); for(const r of regs) await r.unregister(); } if("caches" in window){ const keys=await caches.keys(); await Promise.all(keys.map(k=>caches.delete(k))); } window.location.reload(true); }} style={{width:"100%",padding:"10px",background:"#FF3B3015",border:"1px solid #FF3B3030",borderRadius:10,cursor:"pointer",color:C.danger,fontSize:13,fontWeight:700}}>
               Clear Cache &amp; Reload
             </button>
+            </>}
           </div>
-          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.5 · © 2025 SLV Global</div>
+          <div style={{marginTop:8,fontSize:11,color:C.textMuted}}>Version 1.1.7 · © 2025 SLV Global</div>
         </div>
 
         {/* Logout */}
-        <button onClick={onLogout} style={{width:"100%",padding:"15px",background:"transparent",border:`1px solid ${C.danger}30`,borderRadius:16,cursor:"pointer",color:C.danger,fontSize:15,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
+        {!isDemo&&<button onClick={onLogout} style={{width:"100%",padding:"15px",background:"transparent",border:`1px solid ${C.danger}30`,borderRadius:16,cursor:"pointer",color:C.danger,fontSize:15,fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:10}}>
           <Ic n="lock" s={18} c={C.danger}/> Lock App
-        </button>
+        </button>}
       </div>
     </div>
   );
@@ -1087,6 +1089,44 @@ export default function App() {
   const [logo,setLogo]                 = useState(null);
   const logoRef = useRef();
 
+  // ── Android back button — history stack ──────────────────────────────────────
+  // Each screen change pushes a history entry. popstate fires on Android back.
+  const navTo = useCallback((s, opts={}) => {
+    setScreen(s);
+    if(opts.editProduct !== undefined) setEditProduct(opts.editProduct);
+    // Push state so Android back button has somewhere to go
+    window.history.pushState({ screen: s }, "");
+  }, []);
+
+  // Map back destinations for each screen
+  const backDest = {
+    "catalogues":   "dashboard",
+    "preview":      "dashboard",
+    "settings":     "dashboard",
+    "edit-product": "catalogues",
+    "add-product":  "catalogues",
+  };
+
+  useEffect(()=>{
+    // Seed an initial history entry so the very first back goes to dashboard
+    window.history.replaceState({ screen:"dashboard" }, "");
+
+    const onPopState = e => {
+      const s = e.state?.screen || "dashboard";
+      const dest = backDest[s] || "dashboard";
+      if(dest === "dashboard"){
+        setScreen("dashboard");
+        setEditProduct(null);
+      } else {
+        setScreen(dest);
+      }
+      // Always push a new entry so back keeps working
+      window.history.pushState({ screen: dest }, "");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
   const isShare = typeof window!=="undefined" && new URLSearchParams(window.location.search).get("share")==="1";
   const isDemo  = typeof window!=="undefined" && (window.location.pathname==="/demo" || new URLSearchParams(window.location.search).get("demo")==="1");
 
@@ -1100,7 +1140,7 @@ export default function App() {
   // sessionStorage: cleared when browser/tab closes — forces PIN on every new session
   useEffect(()=>{ if(unlocked) sessionStorage.setItem("slv_unlocked","1"); },[unlocked]);
   useEffect(()=>{ if(sessionStorage.getItem("slv_unlocked")==="1") setUnlocked(true); },[]);
-  const handleLogout=()=>{ sessionStorage.removeItem("slv_unlocked"); setUnlocked(false); setScreen("dashboard"); };
+  const handleLogout=()=>{ sessionStorage.removeItem("slv_unlocked"); setUnlocked(false); navTo("dashboard"); };
 
   useEffect(()=>{
     (async()=>{
@@ -1137,12 +1177,12 @@ export default function App() {
       }
       setProducts(updated);
       try{ localStorage.setItem(DEMO_KEY,JSON.stringify(updated)); }catch(e){}
-      setSaving(false); setEditProduct(null); setScreen("catalogues"); return;
+      setSaving(false); setEditProduct(null); navTo("catalogues"); return;
     }
     console.log("Saving product:",p.name,"edit:",!!editProduct);
     if(editProduct){ const {data,error}=await db.from("products").update(p).eq("id",editProduct.id).select().single(); if(error){console.error("UPDATE FAILED:",error.message,error);alert("Save failed: "+error.message);}else{console.log("UPDATE OK:",data);if(data)setProducts(ps=>ps.map(x=>x.id===editProduct.id?data:x));} }
     else { const {data,error}=await db.from("products").insert({...p,sort_order:products.length}).select().single(); if(error){console.error("INSERT FAILED:",error.message,error);alert("Save failed: "+error.message);}else{console.log("INSERT OK:",data);if(data)setProducts(ps=>[...ps,data]);} }
-    setSaving(false); setEditProduct(null); setScreen("catalogues");
+    setSaving(false); setEditProduct(null); navTo("catalogues");
   };
 
   const handleDelete=async id=>{
@@ -1160,8 +1200,8 @@ export default function App() {
 
   const saveBrand=async()=>{ setSavingBrand(true); const {error}=await db.from("settings").upsert({key:"brand",value:{company,tagline,logo}}); if(error){console.error("BRAND SAVE FAILED:",error.message);alert("Save failed: "+error.message);}else alert("Brand settings saved!"); setSavingBrand(false); };
 
-  const openEdit=p=>{setEditProduct(p);setScreen("edit-product");};
-  const openAdd=()=>{setEditProduct(null);setScreen("add-product");};
+  const openEdit=p=>{ setEditProduct(p); navTo("edit-product"); };
+  const openAdd=()=>{ setEditProduct(null); navTo("add-product"); };
   const noNav=["edit-product","add-product"].includes(screen);
 
   // Public share view — no PIN needed
@@ -1186,13 +1226,13 @@ export default function App() {
         ):(
           <>
             <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column"}}>
-              {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():setScreen(s)} isDemo={isDemo}/>}
-              {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>setScreen("dashboard")} onEdit={openEdit} onAdd={openAdd} onDelete={handleDelete} isDemo={isDemo} demoMax={DEMO_MAX}/>}
+              {screen==="dashboard"   &&<DashboardScreen products={products} onNav={s=>s==="add-product"?openAdd():navTo(s)} isDemo={isDemo}/>}
+              {screen==="catalogues"  &&<CatalogueScreen products={products} onBack={()=>navTo("dashboard")} onEdit={openEdit} onAdd={openAdd} onDelete={handleDelete} isDemo={isDemo} demoMax={DEMO_MAX}/>}
               {screen==="preview"     &&<PreviewScreen products={products} company={company} tagline={tagline} logo={logo} exporting={exporting} isDemo={isDemo} onExportPDF={async()=>{ setExporting(true); await generatePDF({products,company,tagline,logo}); setExporting(false); }}/>}
               {screen==="settings"    &&<SettingsScreen company={company} setCompany={setCompany} tagline={tagline} setTagline={setTagline} logo={logo} onLogoUpload={handleLogoUpload} logoRef={logoRef} onSaveBrand={saveBrand} savingBrand={savingBrand} darkMode={darkMode} setDarkMode={setDarkMode} onLogout={handleLogout} isDemo={isDemo}/>}
-              {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);setScreen("catalogues");}} onSave={handleSave} saving={saving} isDemo={isDemo}/>}
+              {(screen==="edit-product"||screen==="add-product")&&<EditMirrorScreen product={editProduct} onBack={()=>{setEditProduct(null);navTo("catalogues");}} onSave={handleSave} saving={saving} isDemo={isDemo}/>}
             </div>
-            {!noNav&&<BottomNav active={["dashboard","catalogues","preview","settings"].includes(screen)?screen:"dashboard"} onNav={s=>setScreen(s)}/>}
+            {!noNav&&<BottomNav active={["dashboard","catalogues","preview","settings"].includes(screen)?screen:"dashboard"} onNav={s=>navTo(s)}/>}
           </>
         )}
       </div>
