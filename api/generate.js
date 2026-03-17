@@ -1,6 +1,6 @@
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).end();
-  const { name, category, size, colour, frameFinish, features } = req.body || {};
+  const { name, category, size, colour, features } = req.body || {};
   if (!name) return res.status(400).json({ error: "Product name is required" });
   if (!process.env.GROQ_API_KEY) return res.status(500).json({ error: "API key not configured" });
 
@@ -8,11 +8,10 @@ export default async function handler(req, res) {
 - Name: ${name}
 - Category: ${category || "Wall Mirror"}
 - Size: ${size || "24×36 inches"}
-- Colour: ${colour || "Silver"}
-- Frame Finish: ${frameFinish || "Frameless"}
+- Colour Options: ${colour || "Silver"}
 ${features ? `- Key Features: ${features}` : ""}
 
-Tone: sophisticated and aspirational. Emphasise the specific colour, size, and frame finish. Highlight how it transforms a bathroom space.
+Tone: sophisticated and aspirational. Emphasise the selected colour palette and size. Highlight how it transforms a bathroom space.
 Return ONLY the 2-sentence description. No labels, no preamble, no quotes.`;
 
   const text = await callGroq(prompt);

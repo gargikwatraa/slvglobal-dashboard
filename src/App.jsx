@@ -13,7 +13,6 @@ const DARK  = { bg:"#0D0D1A",surface:"#13131F",card:"#1A1A2E",border:"#2A2A4A",a
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 const CATEGORIES = ["Wall Mirrors","Floor Mirrors","Vanity Mirrors","LED Mirrors","Smart Mirrors","Framed Mirrors","Frameless Mirrors","Decorative Mirrors","Other"];
-const FINISHES   = ["Matte Black","Brushed Gold","Chrome","Brushed Nickel","Rose Gold","Antique Bronze","Walnut Wood","Frameless","White","Copper","Silver","Bronze"];
 const COLOURS    = ["Silver","Gold","Black","White","Bronze","Copper","Rose Gold","Champagne","Graphite","Natural Wood","Chrome","Custom"];
 const SIZE_OPTS  = ["18\u00d724 in","20\u00d724 in","24\u00d730 in","24\u00d736 in","30\u00d736 in","30\u00d740 in","32\u00d748 in","32\u00d770 in","36\u00d748 in","40\u00d760 in","48\u00d760 in","Custom"];
 const STOCK_OPTS = ["In Stock","Out of Stock","Coming Soon","Limited Edition"];
@@ -27,7 +26,11 @@ const safeShort= s => strip(s).slice(0,200);
 const safeTags = s => strip(s).replace(/[<>"']/g,"").slice(0,200);
 const onlyNums = s => (s||"").replace(/[^0-9\u20b9,. ]/g,"").trim();
 const fmtPrice = p => { if(!p) return "\u2014"; const s=p.toString().trim(); return s.startsWith("\u20b9")?s:"\u20b9"+s; };
-const getFinish= p => p.framefinish||p.frameFinish||"";
+const getColours = value => {
+  if (Array.isArray(value)) return value.filter(Boolean);
+  return (value || "").split(",").map(v => v.trim()).filter(Boolean);
+};
+const colourText = value => getColours(value).join(", ");
 
 // ── Image compression ─────────────────────────────────────────────────────────
 const compressImg = (file,maxW=900,q=0.75) => new Promise(res => {
@@ -330,8 +333,8 @@ async function generatePDF({ products, company, tagline, logo }) {
       } else { ry += 4; }
 
       // Spec row — 3 boxes with top label + value
-      const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLOR",v:p.colour||"—"},{l:"FINISH",v:getFinish(p)||"—"}];
-      const SW=(RW)/3, SH=16;
+      const specs=[{l:"SIZE",v:p.size||"—"},{l:"COLORS",v:colourText(p.colour)||"—"}];
+      const SW=(RW)/2, SH=16;
       fillRGB(248,249,252); doc.rect(RX,ry,RW,SH,"F");
       doc.setDrawColor(220,225,235); doc.setLineWidth(0.2);
       doc.rect(RX,ry,RW,SH,"S");
@@ -620,7 +623,7 @@ function CatalogueScreen({products,onBack,onEdit,onAdd,onDelete,isDemo,demoMax})
                 <LazyImg src={p.images?.[0]} alt={p.name} style={{width:80,height:80,flexShrink:0}} radius={12}/>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:15,fontWeight:700,color:C.text,marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</div>
-                  <div style={{fontSize:12,color:C.textMuted,marginBottom:4}}>{[p.size,p.colour].filter(Boolean).join(" · ")}</div>
+                  <div style={{fontSize:12,color:C.textMuted,marginBottom:4}}>{[p.size,colourText(p.colour)].filter(Boolean).join(" · ")}</div>
                   <div style={{fontSize:14,fontWeight:700,color:C.accent}}>{fmtPrice(p.price)}</div>
                 </div>
                 <button onClick={()=>onEdit(p)} style={{width:36,height:36,borderRadius:10,background:C.accentDim,border:`1px solid ${C.accentMid}`,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}><Ic n="edit" s={15} c={C.accent}/></button>
@@ -643,8 +646,8 @@ function CatalogueScreen({products,onBack,onEdit,onAdd,onDelete,isDemo,demoMax})
 // ── Edit Mirror ───────────────────────────────────────────────────────────────
 function EditMirrorScreen({product,onBack,onSave,saving,isDemo}){
   const C=useT();
-  const empty={name:"",category:CATEGORIES[0],size:SIZE_OPTS[3],colour:COLOURS[0],price:"",description:"",tags:"",images:[],framefinish:FINISHES[0],stock:"In Stock",sku:"",features:""};
-  const [form,setForm]=useState(product?{...empty,...product,tags:product.tags?.join(", ")||"",images:product.images||[],framefinish:product.framefinish||product.frameFinish||FINISHES[0]}:empty);
+  const empty={name:"",category:CATEGORIES[0],size:SIZE_OPTS[3],colours:[COLOURS[0]],price:"",description:"",tags:"",images:[],stock:"In Stock",sku:"",features:""};
+  const [form,setForm]=useState(product?{...empty,...product,tags:product.tags?.join(", ")||"",images:product.images||[],colours:getColours(product.colours || product.colour)}:empty);
   const [aiLoad,setAiLoad]=useState(false); const [aiErr,setAiErr]=useState(""); const fileRef=useRef();
 
   const handleImgs=async e=>{
@@ -663,7 +666,12 @@ function EditMirrorScreen({product,onBack,onSave,saving,isDemo}){
     setForm(f=>({...f,images:[...f.images,...compressed]})); e.target.value="";
   };
 
-  const genDesc=async()=>{ if(!form.name)return; setAiLoad(true); setAiErr(""); try{ const res=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.name,category:form.category,size:form.size,colour:form.colour,frameFinish:form.framefinish,features:form.features})}); const data=await res.json(); if(data.description) setForm(f=>({...f,description:data.description})); else setAiErr(data.error||"Could not generate."); }catch{ setAiErr("Network error."); } setAiLoad(false); };
+  const toggleColour = colour => setForm(f => {
+    const exists = f.colours.includes(colour);
+    const colours = exists ? f.colours.filter(c => c !== colour) : [...f.colours, colour];
+    return { ...f, colours: colours.length ? colours : [COLOURS[0]] };
+  });
+  const genDesc=async()=>{ if(!form.name)return; setAiLoad(true); setAiErr(""); try{ const res=await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:form.name,category:form.category,size:form.size,colour:colourText(form.colours),features:form.features})}); const data=await res.json(); if(data.description) setForm(f=>({...f,description:data.description})); else setAiErr(data.error||"Could not generate."); }catch{ setAiErr("Network error."); } setAiLoad(false); };
 
   const inp={width:"100%",padding:"12px 14px",borderRadius:12,border:`1px solid ${C.border}`,fontSize:14,outline:"none",background:C.card,color:C.text,boxSizing:"border-box",fontFamily:"inherit"};
   const lbl={fontSize:12,fontWeight:600,color:C.textSec,marginBottom:6,display:"block"};
@@ -696,15 +704,18 @@ function EditMirrorScreen({product,onBack,onSave,saving,isDemo}){
         <div style={{marginBottom:16}}><label style={lbl}>Product Name *</label><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value.slice(0,120)}))} placeholder="e.g. Luminary LED Backlit Mirror" maxLength={120} style={inp}/></div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
           <div><label style={lbl}>Size *</label><select value={form.size} onChange={e=>setForm(f=>({...f,size:e.target.value}))} style={{...inp,cursor:"pointer"}}>{SIZE_OPTS.map(s=><option key={s}>{s}</option>)}</select></div>
-          <div><label style={lbl}>Colour *</label><select value={form.colour} onChange={e=>setForm(f=>({...f,colour:e.target.value}))} style={{...inp,cursor:"pointer"}}>{COLOURS.map(c=><option key={c}>{c}</option>)}</select></div>
-        </div>
-        <div style={{marginBottom:16}}><label style={lbl}>Price (₹) *</label><input value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/[^0-9₹,. ]/g,"").slice(0,20)}))} placeholder="₹12,500" style={inp}/></div>
-        <div style={{marginBottom:18}}>
-          <label style={lbl}>Frame Finish</label>
-          <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
-            {FINISHES.map(f=><button key={f} onClick={()=>setForm(fm=>({...fm,framefinish:f}))} style={{padding:"7px 14px",borderRadius:50,border:`1px solid ${form.framefinish===f?C.accent:C.border}`,cursor:"pointer",background:form.framefinish===f?C.accentDim:"transparent",color:form.framefinish===f?C.accent:C.textSec,fontSize:12,fontWeight:600,transition:"all .15s"}}>{f}</button>)}
+          <div>
+            <label style={lbl}>Colours *</label>
+            <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+              {COLOURS.map(colour=>(
+                <button key={colour} type="button" onClick={()=>toggleColour(colour)} style={{padding:"7px 14px",borderRadius:50,border:`1px solid ${form.colours.includes(colour)?C.accent:C.border}`,cursor:"pointer",background:form.colours.includes(colour)?C.accentDim:"transparent",color:form.colours.includes(colour)?C.accent:C.textSec,fontSize:12,fontWeight:600,transition:"all .15s"}}>
+                  {colour}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
+        <div style={{marginBottom:16}}><label style={lbl}>Price (₹) *</label><input value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/[^0-9₹,. ]/g,"").slice(0,20)}))} placeholder="₹12,500" style={inp}/></div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
           <div><label style={lbl}>Category</label><select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} style={{...inp,cursor:"pointer"}}>{CATEGORIES.map(c=><option key={c}>{c}</option>)}</select></div>
           <div><label style={lbl}>Stock</label><select value={form.stock} onChange={e=>setForm(f=>({...f,stock:e.target.value}))} style={{...inp,cursor:"pointer"}}>{STOCK_OPTS.map(s=><option key={s}>{s}</option>)}</select></div>
@@ -713,7 +724,7 @@ function EditMirrorScreen({product,onBack,onSave,saving,isDemo}){
         <div style={{marginBottom:16}}><label style={lbl}>Key Features <span style={{color:C.textMuted,fontWeight:400}}>(helps AI)</span></label><input value={form.features||""} onChange={e=>setForm(f=>({...f,features:e.target.value.slice(0,200)}))} placeholder="Anti-fog, touch dimmer, adjustable colour temp…" style={inp}/></div>
         <div style={{background:C.accentDim,border:`1px solid ${C.accentMid}`,borderRadius:16,padding:16,marginBottom:16}}>
           <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}><Ic n="ai" s={17} c={C.accent}/><span style={{fontWeight:700,color:C.text,fontSize:14}}>AI Description Writer</span></div>
-          <div style={{fontSize:12,color:C.textSec,marginBottom:12,lineHeight:1.6}}>Uses name, size, colour, frame finish & features to write a description.</div>
+          <div style={{fontSize:12,color:C.textSec,marginBottom:12,lineHeight:1.6}}>Uses name, size, selected colours, and features to write a description.</div>
           {aiErr&&<div style={{fontSize:12,color:C.danger,marginBottom:8}}>{aiErr}</div>}
           {isDemo
             ? <div style={{width:"100%",padding:"12px",background:C.border,borderRadius:12,display:"flex",alignItems:"center",justifyContent:"center",gap:8,opacity:.6}}>
@@ -767,7 +778,7 @@ function InventoryScreen({products,onAdd,onEdit,onDelete,onPreview,onShare}){
                 <LazyImg src={p.images?.[0]} alt={p.name} style={{width:72,height:72,flexShrink:0}} radius={10}/>
                 <div style={{flex:1,minWidth:0}}>
                   <div style={{fontSize:14,fontWeight:700,color:C.text,marginBottom:2,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{p.name}</div>
-                  <div style={{fontSize:11,color:C.textMuted,marginBottom:4}}>{[p.size,p.colour,getFinish(p)].filter(Boolean).join(" · ")}</div>
+                  <div style={{fontSize:11,color:C.textMuted,marginBottom:4}}>{[p.size,colourText(p.colour)].filter(Boolean).join(" · ")}</div>
                   <div style={{display:"flex",alignItems:"center",gap:8}}>
                     <span style={{fontSize:14,fontWeight:700,color:C.accent}}>{fmtPrice(p.price)}</span>
                     <span style={{fontSize:10,fontWeight:700,color:STOCK_C[p.stock]||C.textMuted,background:`${STOCK_C[p.stock]||C.textMuted}20`,padding:"2px 8px",borderRadius:20}}>{p.stock}</span>
@@ -906,8 +917,7 @@ function ShareCatalogueView({products,company,tagline,logo}){
                     {/* Specs chips */}
                     <div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:10}}>
                       {p.size&&<span style={{background:"#F5F5F7",border:"1px solid #E5E5EA",borderRadius:20,padding:"4px 10px",fontSize:11,color:"#6C6C70",fontWeight:500}}>{p.size}</span>}
-                      {p.colour&&<span style={{background:"#F5F5F7",border:"1px solid #E5E5EA",borderRadius:20,padding:"4px 10px",fontSize:11,color:"#6C6C70",fontWeight:500}}>{p.colour}</span>}
-                      {getFinish(p)&&<span style={{background:`${accent}10`,border:`1px solid ${accent}25`,borderRadius:20,padding:"4px 10px",fontSize:11,color:accent,fontWeight:600}}>{getFinish(p)}</span>}
+                      {colourText(p.colour)&&<span style={{background:"#F5F5F7",border:"1px solid #E5E5EA",borderRadius:20,padding:"4px 10px",fontSize:11,color:"#6C6C70",fontWeight:500}}>{colourText(p.colour)}</span>}
                     </div>
                     {/* Full description */}
                     {p.description&&<p style={{fontSize:13,color:"#555",lineHeight:1.65,margin:"0 0 10px"}}>{p.description}</p>}
@@ -1166,7 +1176,7 @@ export default function App() {
   const handleLogoUpload=e=>{ const file=e.target.files[0]; if(!file)return; const r=new FileReader(); r.onload=ev=>{ const i=new Image(); i.onload=()=>{ const sc=Math.min(1,400/i.width),c=document.createElement("canvas"); c.width=Math.round(i.width*sc); c.height=Math.round(i.height*sc); c.getContext("2d").drawImage(i,0,0,c.width,c.height); setLogo(c.toDataURL("image/png",0.85)); }; i.src=ev.target.result; }; r.readAsDataURL(file); };
 
   const handleSave=async form=>{ if(!form.name?.trim())return; setSaving(true);
-    const p={ name:safeName(form.name), category:form.category||CATEGORIES[0], size:form.size||SIZE_OPTS[3], colour:form.colour||COLOURS[0], price:onlyNums(form.price), description:safeText(form.description||""), tags:(form.tags||"").split(",").map(t=>safeTags(t)).filter(Boolean).slice(0,10), images:(form.images||[]).slice(0,3), framefinish:form.framefinish||FINISHES[0], stock:STOCK_OPTS.includes(form.stock)?form.stock:"In Stock", sku:safeShort(form.sku||""), features:safeShort(form.features||"") };
+    const p={ name:safeName(form.name), category:form.category||CATEGORIES[0], size:form.size||SIZE_OPTS[3], colour:colourText(form.colours)||COLOURS[0], price:onlyNums(form.price), description:safeText(form.description||""), tags:(form.tags||"").split(",").map(t=>safeTags(t)).filter(Boolean).slice(0,10), images:(form.images||[]).slice(0,3), stock:STOCK_OPTS.includes(form.stock)?form.stock:"In Stock", sku:safeShort(form.sku||""), features:safeShort(form.features||"") };
     if(isDemo){
       // Demo: save to localStorage only
       let updated;
