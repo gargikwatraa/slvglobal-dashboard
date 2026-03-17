@@ -649,6 +649,7 @@ function EditMirrorScreen({product,onBack,onSave,saving,isDemo}){
   const empty={name:"",category:CATEGORIES[0],size:SIZE_OPTS[3],colours:[COLOURS[0]],price:"",description:"",tags:"",images:[],stock:"In Stock",sku:"",features:""};
   const [form,setForm]=useState(product?{...empty,...product,tags:product.tags?.join(", ")||"",images:product.images||[],colours:getColours(product.colours || product.colour)}:empty);
   const [aiLoad,setAiLoad]=useState(false); const [aiErr,setAiErr]=useState(""); const fileRef=useRef();
+  const [colourOpen,setColourOpen]=useState(false);
 
   const handleImgs=async e=>{
     const files=[...e.target.files]; if(!files.length)return;
@@ -704,15 +705,33 @@ function EditMirrorScreen({product,onBack,onSave,saving,isDemo}){
         <div style={{marginBottom:16}}><label style={lbl}>Product Name *</label><input value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value.slice(0,120)}))} placeholder="e.g. Luminary LED Backlit Mirror" maxLength={120} style={inp}/></div>
         <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginBottom:16}}>
           <div><label style={lbl}>Size *</label><select value={form.size} onChange={e=>setForm(f=>({...f,size:e.target.value}))} style={{...inp,cursor:"pointer"}}>{SIZE_OPTS.map(s=><option key={s}>{s}</option>)}</select></div>
-          <div>
+          <div style={{position:"relative"}}>
             <label style={lbl}>Colours *</label>
-            <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
-              {COLOURS.map(colour=>(
-                <button key={colour} type="button" onClick={()=>toggleColour(colour)} style={{padding:"7px 14px",borderRadius:50,border:`1px solid ${form.colours.includes(colour)?C.accent:C.border}`,cursor:"pointer",background:form.colours.includes(colour)?C.accentDim:"transparent",color:form.colours.includes(colour)?C.accent:C.textSec,fontSize:12,fontWeight:600,transition:"all .15s"}}>
-                  {colour}
-                </button>
-              ))}
-            </div>
+            <button
+              type="button"
+              onClick={()=>setColourOpen(v=>!v)}
+              style={{...inp,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"space-between",textAlign:"left"}}
+            >
+              <span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+                {colourText(form.colours) || "Select colours"}
+              </span>
+              <Ic n="chevron" s={16} c={C.textMuted}/>
+            </button>
+            {colourOpen&&(
+              <div style={{position:"absolute",top:"calc(100% + 6px)",left:0,right:0,zIndex:20,background:C.card,border:`1px solid ${C.border}`,borderRadius:12,boxShadow:C.shadow,maxHeight:220,overflowY:"auto",padding:"8px 0"}}>
+                {COLOURS.map(colour=>(
+                  <label key={colour} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 14px",cursor:"pointer",color:C.text,fontSize:13}}>
+                    <input
+                      type="checkbox"
+                      checked={form.colours.includes(colour)}
+                      onChange={()=>toggleColour(colour)}
+                      style={{accentColor:C.accent,width:16,height:16}}
+                    />
+                    <span>{colour}</span>
+                  </label>
+                ))}
+              </div>
+            )}
           </div>
         </div>
         <div style={{marginBottom:16}}><label style={lbl}>Price (₹) *</label><input value={form.price} onChange={e=>setForm(f=>({...f,price:e.target.value.replace(/[^0-9₹,. ]/g,"").slice(0,20)}))} placeholder="₹12,500" style={inp}/></div>
