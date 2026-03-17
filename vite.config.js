@@ -4,10 +4,14 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 // Build timestamp baked in at deploy time
 const BUILD_TIME = new Date().toISOString();
+const DEPLOY_BRANCH = process.env.VERCEL_GIT_COMMIT_REF || "";
+const DEPLOY_ENV = process.env.VERCEL_ENV || "";
 
 export default defineConfig({
   define: {
     __BUILD_TIME__: JSON.stringify(BUILD_TIME),
+    __DEPLOY_BRANCH__: JSON.stringify(DEPLOY_BRANCH),
+    __DEPLOY_ENV__: JSON.stringify(DEPLOY_ENV),
   },
   plugins: [
     react(),

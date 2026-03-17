@@ -6,6 +6,7 @@ export function SettingsScreen({ company, setCompany, tagline, setTagline, logo,
   const theme = useTheme();
   const inputStyle = { width: "100%", padding: "12px 14px", borderRadius: 12, border: `1px solid ${theme.border}`, fontSize: 14, outline: "none", background: theme.card, color: theme.text, boxSizing: "border-box", fontFamily: "inherit" };
   const labelStyle = { fontSize: 12, fontWeight: 600, color: theme.textSec, marginBottom: 6, display: "block" };
+  const isDevelopmentBranch = __DEPLOY_BRANCH__ === "codex/development" || __DEPLOY_BRANCH__ === "development";
 
   return (
     <div style={{ flex: 1, overflowY: "auto", paddingBottom: 80 }}>
@@ -60,7 +61,14 @@ export function SettingsScreen({ company, setCompany, tagline, setTagline, logo,
               </>
             )}
           </div>
-          <div style={{ marginTop: 8, fontSize: 11, color: theme.textMuted }}>Version 1.1.7 · © 2025 SLV Global</div>
+          <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ fontSize: 11, color: theme.textMuted }}>Version 1.1.7 · © 2025 SLV Global</div>
+            {isDevelopmentBranch && (
+              <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: 0.6, padding: "4px 8px", borderRadius: 999, background: "#F59E0B18", border: "1px solid #F59E0B40", color: "#B45309" }}>
+                DEVELOPMENT
+              </span>
+            )}
+          </div>
         </div>
 
         {!isDemo && <button onClick={onLogout} style={{ width: "100%", padding: "15px", background: "transparent", border: `1px solid ${theme.danger}30`, borderRadius: 16, cursor: "pointer", color: theme.danger, fontSize: 15, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}><Icon n="lock" s={18} c={theme.danger} /> Lock App</button>}
